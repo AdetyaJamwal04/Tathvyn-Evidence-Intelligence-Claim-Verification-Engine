@@ -30,6 +30,16 @@ QUEUE_KEY = "tathvyn:queue:research_jobs"
 JOB_PREFIX = "tathvyn:jobs:"
 DEFAULT_JOB_TTL = 86400  # 24 hours
 MAX_IN_MEMORY_JOBS = 500
+_CLAIM_JOB_LUA = """
+local val = redis.call("GET", KEYS[1])
+if not val then return 0 end
+local ok, data = pcall(cjson.decode, val)
+if not ok or data["status"] ~= "QUEUED" then return 0 end
+data["status"] = "PROCESSING"
+data["updated_at"] = ARGV[1]
+redis.call("SET", KEYS[1], cjson.encode(data), "EX", tonumber(ARGV[2]))
+return 1
+"""
 
 
 class JobQueueManager:
@@ -70,13 +80,8 @@ class JobQueueManager:
             "error": None,
         }
 
-        # 1. Store in bounded in-memory state as local buffer/fallback
-        if len(self._in_memory_jobs) >= MAX_IN_MEMORY_JOBS:
-            self._in_memory_jobs.popitem(last=False)
-        self._in_memory_jobs[job_id] = job_dict
-        await self._in_memory_queue.put(job_id)
-
-        # 2. Persist to Redis if available
+        # 1. Persist to Redis first when enabled; fall back to bounded in-memory queue only if unavailable
+        persisted_to_redis = False
         if self.use_redis and time.time() >= self._redis_offline_until:
             try:
                 redis = get_redis_client()
@@ -84,10 +89,19 @@ class JobQueueManager:
                     job_key = self._job_key(job_id)
                     await redis.set(job_key, json.dumps(job_dict), ex=DEFAULT_JOB_TTL)
                     await redis.lpush(QUEUE_KEY, str(job_id))
+                    persisted_to_redis = True
                     logger.debug("redis_job_enqueued", job_id=str(job_id))
             except Exception as e:
                 self._redis_offline_until = time.time() + 60.0
-                logger.warning("redis_enqueue_failed_fallback_to_memory", error=str(e), job_id=str(job_id))
+                logger.warning(
+                    "redis_enqueue_failed_fallback_to_memory", error=str(e), job_id=str(job_id)
+                )
+
+        if not persisted_to_redis:
+            if len(self._in_memory_jobs) >= MAX_IN_MEMORY_JOBS:
+                self._in_memory_jobs.popitem(last=False)
+            self._in_memory_jobs[job_id] = job_dict
+            await self._in_memory_queue.put(job_id)
 
         logger.info(
             "Enqueued asynchronous research job",
@@ -132,6 +146,50 @@ class JobQueueManager:
             return await asyncio.wait_for(self._in_memory_queue.get(), timeout=timeout)
         except TimeoutError:
             return None
+
+    async def try_claim_job(self, job_id: UUID) -> bool:
+        """Atomically transition a QUEUED job to PROCESSING so only one worker claims it."""
+        now = datetime.now(UTC).isoformat()
+
+        if self.use_redis and time.time() >= self._redis_offline_until:
+            try:
+                redis = get_redis_client()
+                if redis is not None:
+                    redis_eval: Any = redis.eval
+                    claimed = await redis_eval(
+                        _CLAIM_JOB_LUA, 1, self._job_key(job_id), now, str(DEFAULT_JOB_TTL)
+                    )
+                    if int(claimed or 0) == 1:
+                        if job_id in self._in_memory_jobs:
+                            self._in_memory_jobs[job_id]["status"] = "PROCESSING"
+                            self._in_memory_jobs[job_id]["updated_at"] = now
+                        return True
+                    return False
+            except Exception as e:
+                self._redis_offline_until = time.time() + 60.0
+                logger.warning(
+                    "redis_claim_failed_fallback_to_memory", error=str(e), job_id=str(job_id)
+                )
+
+        job_data = self._in_memory_jobs.get(job_id)
+        if job_data is None or job_data.get("status") != "QUEUED":
+            return False
+        job_data["status"] = "PROCESSING"
+        job_data["updated_at"] = now
+        self._in_memory_jobs.move_to_end(job_id)
+        return True
+
+    async def get_queue_backlog(self) -> int:
+        """Return count of queued background jobs awaiting execution."""
+        if self.use_redis and time.time() >= self._redis_offline_until:
+            try:
+                redis = get_redis_client()
+                if redis is not None:
+                    return int(await redis.llen(QUEUE_KEY))
+            except Exception as e:
+                self._redis_offline_until = time.time() + 60.0
+                logger.debug("redis_backlog_probe_failed", error=str(e))
+        return self._in_memory_queue.qsize()
 
     async def get_job_status(self, job_id: UUID) -> ResearchJobStatusResponse | None:
         """Retrieve current execution status and result for a job."""

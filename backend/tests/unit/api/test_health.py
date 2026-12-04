@@ -11,9 +11,9 @@ async def test_health_check_endpoint() -> None:
         response = await client.get("/api/v1/health")
         assert response.status_code == 200
         data = response.json()
-        assert data["status"] == "healthy"
-        assert data["database_connected"] is True
-        assert data["redis_connected"] is True
+        assert data["status"] in ("healthy", "degraded")
+        assert isinstance(data["database_connected"], bool)
+        assert isinstance(data["redis_connected"], bool)
         assert "uptime_seconds" in data
 
 @pytest.mark.asyncio
@@ -52,3 +52,21 @@ async def test_health_live_and_ready_probes() -> None:
         assert ready_data["status"] in ("ready", "degraded")
         assert "redis" in ready_data
         assert "nli_model" in ready_data
+
+
+@pytest.mark.asyncio
+async def test_health_reports_disconnected_redis_honestly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify /api/v1/health reports redis_connected=False when Redis is unreachable even in development."""
+    import tathvyn.storage.redis_client as redis_mod
+
+    monkeypatch.setattr(redis_mod, "get_redis_client", lambda: None)
+    app = create_app()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.get("/api/v1/health")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["redis_connected"] is False
+    assert data["database_connected"] is False
+    assert data["status"] == "degraded"

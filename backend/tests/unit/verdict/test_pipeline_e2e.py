@@ -1,12 +1,12 @@
-"""End-to-End Tests for VeriFact MVP Verification Pipeline."""
+"""End-to-End Tests for Tathvyn Adaptive Verification Engine."""
 
 import pytest
 
-from tathvyn.common.enums import InternalVerdict, PublicVerdict
+from tathvyn.common.enums import InternalVerdict, PublicVerdict, ResearchDepth
 from tathvyn.evidence.engine import EvidenceAssessmentEngine
 from tathvyn.models.mock import MockNLIModel, MockRerankerModel
+from tathvyn.orchestration.engine import AdaptiveResearchEngine
 from tathvyn.retrieval.providers.mock import MockDocumentFetcher, MockSearchProvider
-from tathvyn.verdict.pipeline import VeriFactPipeline
 
 
 @pytest.mark.asyncio
@@ -18,14 +18,15 @@ async def test_pipeline_e2e_supported_claim() -> None:
     nli_mock = MockNLIModel()
     ev_engine = EvidenceAssessmentEngine(reranker=reranker_mock, nli_model=nli_mock)
 
-    pipeline = VeriFactPipeline(
+    engine = AdaptiveResearchEngine(
         search_provider=search_mock,
         document_fetcher=fetch_mock,
         evidence_engine=ev_engine,
     )
 
-    decision = await pipeline.verify_claim(
-        "Is it true that the James Webb Space Telescope operates at Sun-Earth L2?"
+    decision, _ = await engine.verify(
+        "Is it true that the James Webb Space Telescope operates at Sun-Earth L2?",
+        depth=ResearchDepth.FAST,
     )
 
     assert decision.verdict == InternalVerdict.SUPPORTED
@@ -38,9 +39,10 @@ async def test_pipeline_e2e_supported_claim() -> None:
 @pytest.mark.asyncio
 async def test_pipeline_e2e_unverifiable_opinion() -> None:
     """Verify opinion fast-path produces UNVERIFIABLE without network calls."""
-    pipeline = VeriFactPipeline()
-    decision = await pipeline.verify_claim(
-        "Vanilla ice cream tastes significantly better than chocolate ice cream."
+    engine = AdaptiveResearchEngine()
+    decision, _ = await engine.verify(
+        "Vanilla ice cream tastes significantly better than chocolate ice cream.",
+        depth=ResearchDepth.FAST,
     )
 
     assert decision.verdict == InternalVerdict.UNVERIFIABLE

@@ -33,7 +33,7 @@ def calculate_evidence_sufficiency(
 
     Args:
         evidence_items: List of assessed Evidence items.
-        threshold: Sufficiency threshold mass (default 1.5).
+        threshold: Sufficiency threshold mass (default 1.0).
 
     Returns:
         SufficiencyResult: Q_suff score [0.0, 1.0], is_sufficient boolean, and reason.

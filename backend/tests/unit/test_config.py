@@ -1,5 +1,8 @@
 """Tests for Application Configuration and Logging Setup."""
 
+from pathlib import Path
+
+import pytest
 from pydantic import SecretStr
 
 from tathvyn.common.config import Settings, get_settings
@@ -15,6 +18,24 @@ def test_default_settings() -> None:
     assert "redis://" in settings.redis_url
     assert settings.default_max_search_queries == 12
     assert settings.default_max_cost_usd == 0.05
+
+
+def test_settings_resolves_repo_and_backend_env_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify Settings configures absolute root+backend .env lookup and reads TAVILY_API_KEY from .env."""
+    from tathvyn.common import config as cfg_mod
+
+    env_files = cfg_mod._DEFAULT_ENV_FILES
+    resolved_strs = [str(p) for p in env_files]
+    assert any(p.endswith(str(Path("backend") / ".env")) for p in resolved_strs)
+    assert len(resolved_strs) >= 2
+
+    root_env = tmp_path / ".env"
+    root_env.write_text("TAVILY_API_KEY=tvly-from-root-env\n", encoding="utf-8")
+    monkeypatch.setitem(Settings.model_config, "env_file", root_env)
+    loaded = Settings()
+    assert loaded.tavily_api_key.get_secret_value() == "tvly-from-root-env"
 
 
 def test_settings_singleton() -> None:

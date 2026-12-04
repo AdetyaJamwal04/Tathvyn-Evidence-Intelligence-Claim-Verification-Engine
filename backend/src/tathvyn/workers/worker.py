@@ -67,12 +67,15 @@ class ResearchWorker:
             logger.warning("Worker attempted to process non-existent job", job_id=str(job_id))
             return
 
-        if job.status in ("COMPLETED", "PROCESSING"):
-            logger.debug("Job already processed or in progress, skipping", job_id=str(job_id), status=job.status)
+        if not await self.queue_manager.try_claim_job(job_id):
+            logger.debug(
+                "Job already claimed or completed, skipping",
+                job_id=str(job_id),
+                status=job.status,
+            )
             return
 
         logger.info("Worker starting task processing", job_id=str(job_id), claim=job.claim)
-        await self.queue_manager.update_job_status(job_id, status="PROCESSING")
 
         start_time = time.perf_counter()
         try:

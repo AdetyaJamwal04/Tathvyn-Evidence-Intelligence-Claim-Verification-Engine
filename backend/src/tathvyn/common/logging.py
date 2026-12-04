@@ -66,6 +66,10 @@ def setup_logging(log_level: str = "INFO", json_output: bool = True) -> None:
     root_logger.addHandler(handler)
     root_logger.setLevel(numeric_level)
 
+    # Silence verbose third-party transport debug loggers that can emit on closed streams at exit
+    for noisy_logger in ("httpcore", "httpx", "huggingface_hub.utils._http"):
+        logging.getLogger(noisy_logger).setLevel(logging.WARNING)
+
 
 def get_logger(name: str | None = None) -> structlog.stdlib.BoundLogger:
     """Obtain a structured logger bound to the specified component name."""

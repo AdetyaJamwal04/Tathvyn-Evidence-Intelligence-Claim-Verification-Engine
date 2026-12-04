@@ -46,7 +46,7 @@ def setup_error_handlers(app: FastAPI) -> None:
         error_type = f"https://Tathvyn.org/errors/{exc.error_code.lower().replace('_', '-')}"
 
         logger.warning(
-            "VeriFact domain exception caught",
+            "Tathvyn domain exception caught",
             error_code=exc.error_code,
             status_code=status_code,
             message=exc.message,

@@ -4,6 +4,8 @@ High-level interface coordinating iterative research, evidence acquisition,
 and epistemic decision synthesis across depth configurations.
 """
 
+from collections.abc import AsyncGenerator
+from typing import Any
 from uuid import UUID
 
 from tathvyn.common.enums import ResearchDepth
@@ -56,7 +58,7 @@ class AdaptiveResearchEngine:
         claim_text: str,
         depth: ResearchDepth = ResearchDepth.STANDARD,
         request_id: UUID | None = None,
-    ):
+    ) -> AsyncGenerator[dict[str, Any], None]:
         """Execute adaptive research verification with streaming stage events.
 
         Yields:

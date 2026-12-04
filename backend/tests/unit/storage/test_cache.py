@@ -83,3 +83,45 @@ async def test_embedding_caching() -> None:
     assert cached_emb is not None
     assert len(cached_emb) == 3
     assert pytest.approx(cached_emb[0]) == 0.123
+
+
+@pytest.mark.asyncio
+async def test_verdict_cache_keys_by_depth_and_normalized_claim() -> None:
+    """Verify verdict cache keys include depth and whitespace-normalized claim text."""
+    cache = CacheManager(use_redis=False)
+    await cache.set_cached_verdict(
+        "  Eiffel Tower   built in 1889 ",
+        {"verdict": "SUPPORTED", "tag": "fast"},
+        depth="FAST",
+    )
+
+    fast_hit = await cache.get_cached_verdict("eiffel tower built in 1889", depth="FAST")
+    deep_miss = await cache.get_cached_verdict("eiffel tower built in 1889", depth="DEEP")
+    assert fast_hit is not None and fast_hit["tag"] == "fast"
+    assert deep_miss is None
+
+
+@pytest.mark.asyncio
+async def test_corrupted_redis_json_does_not_trip_offline_circuit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify malformed JSON in Redis falls through without setting _redis_offline_until."""
+    import json
+
+    import tathvyn.storage.cache as cache_mod
+
+    store = {
+        cache_mod.CacheManager(use_redis=False)._hash_key("test", "bad"): "{corrupt-json",
+        cache_mod.CacheManager(use_redis=False)._hash_key("test", "good"): json.dumps({"ok": True}),
+    }
+
+    class FakeRedis:
+        async def get(self, key: str) -> str | None:
+            return store.get(key)
+
+    monkeypatch.setattr(cache_mod, "get_redis_client", lambda: FakeRedis())
+    cache = CacheManager(use_redis=True)
+
+    assert await cache.get("test", "bad") is None
+    assert cache._redis_offline_until == 0.0
+    assert await cache.get("test", "good") == {"ok": True}

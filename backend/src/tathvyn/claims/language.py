@@ -1,7 +1,6 @@
 """Language Detection and English-First Scope Enforcement Gate.
 
-Strictly enforces verifact_docs/00-language-and-scope.md by validating input language
-and raising UnsupportedLanguageError on non-English inputs with confidence >= 0.85.
+Validates input language and raises UnsupportedLanguageError on non-English inputs with confidence >= 0.85.
 """
 
 import re
@@ -218,13 +217,13 @@ def enforce_language_gate(text: str) -> str:
     """Validate that the claim is in English.
 
     Raises:
-        UnsupportedLanguageError: If the input is detected as non-English with confidence >= 0.80.
+        UnsupportedLanguageError: If the input is detected as non-English with confidence >= 0.85.
 
     Returns:
         str: Validated language code ('en').
     """
     result = detect_language(text)
-    if not result.is_supported and result.confidence >= 0.80:
+    if not result.is_supported and result.confidence >= 0.85:
         raise UnsupportedLanguageError(
             detected_language=result.language_code,
             confidence=result.confidence,

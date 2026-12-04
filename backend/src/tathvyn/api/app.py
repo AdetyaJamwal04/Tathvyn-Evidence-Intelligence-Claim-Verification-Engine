@@ -1,49 +1,129 @@
-"""FastAPI Application Factory for VeriFact."""
+"""FastAPI Application Factory for Tathvyn."""
 
+import hmac
 import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.datastructures import Headers
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from tathvyn.api.middleware import setup_error_handlers
 from tathvyn.api.rate_limiter import RateLimitMiddleware
 from tathvyn.api.v1.routes import router as v1_router
 from tathvyn.common.config import get_settings
 from tathvyn.common.logging import get_logger
-from tathvyn.orchestration.engine import AdaptiveResearchEngine
-from tathvyn.workers.queue import JobQueueManager
 
 logger = get_logger("api_app")
 
 MAX_BODY_SIZE = 64 * 1024  # 64 KB
 
 
-class BodySizeLimitMiddleware(BaseHTTPMiddleware):
-    """Enforces 64KB body cap on Content-Length and chunked transfer encodings."""
+class BodySizeLimitMiddleware:
+    """Pure ASGI middleware enforcing 64KB body cap without buffering streaming responses."""
 
-    async def dispatch(self, request: Request, call_next):
-        content_length = request.headers.get("content-length")
-        if content_length and int(content_length) > MAX_BODY_SIZE:
-            return JSONResponse(
-                status_code=413,
-                content={"detail": "Request body too large. Maximum allowed size is 64KB."},
-            )
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
 
-        # For mutating requests with chunked transfer or omitted Content-Length
-        if request.method in ("POST", "PUT", "PATCH"):
-            body = await request.body()
-            if len(body) > MAX_BODY_SIZE:
-                return JSONResponse(
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        content_length = Headers(scope=scope).get("content-length")
+        if content_length:
+            try:
+                parsed_length = int(content_length)
+            except ValueError:
+                parsed_length = -1
+            if parsed_length < 0:
+                resp = JSONResponse(
+                    status_code=400,
+                    content={"detail": "Invalid Content-Length header."},
+                )
+                await resp(scope, receive, send)
+                return
+            if parsed_length > MAX_BODY_SIZE:
+                resp = JSONResponse(
                     status_code=413,
                     content={"detail": "Request body too large. Maximum allowed size is 64KB."},
                 )
+                await resp(scope, receive, send)
+                return
 
-        return await call_next(request)
+        method = str(scope.get("method", "GET")).upper()
+        if method not in ("POST", "PUT", "PATCH"):
+            await self.app(scope, receive, send)
+            return
+
+        chunks: list[Message] = []
+        total_bytes = 0
+        while True:
+            message = await receive()
+            if message["type"] == "http.request":
+                total_bytes += len(message.get("body", b""))
+                if total_bytes > MAX_BODY_SIZE:
+                    resp = JSONResponse(
+                        status_code=413,
+                        content={"detail": "Request body too large. Maximum allowed size is 64KB."},
+                    )
+                    await resp(scope, receive, send)
+                    return
+                chunks.append(message)
+                if not message.get("more_body", False):
+                    break
+            else:
+                chunks.append(message)
+                if message["type"] == "http.disconnect":
+                    break
+
+        idx = 0
+
+        async def replay_receive() -> Message:
+            nonlocal idx
+            if idx < len(chunks):
+                msg = chunks[idx]
+                idx += 1
+                return msg
+            return await receive()
+
+        await self.app(scope, replay_receive, send)
+
+
+class ApiKeyAuthMiddleware:
+    """Optional Bearer token auth gate on verification routes when TATHVYN_API_KEY is set."""
+
+    def __init__(self, app: ASGIApp, api_key: str) -> None:
+        self.app = app
+        self.api_key = api_key
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        path = str(scope.get("path", ""))
+        method = str(scope.get("method", "GET")).upper()
+        if (
+            method != "OPTIONS"
+            and path.startswith("/api/v1/")
+            and not path.startswith("/api/v1/health")
+        ):
+            auth = Headers(scope=scope).get("authorization", "")
+            token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+            if not token or not hmac.compare_digest(token, self.api_key):
+                resp = JSONResponse(
+                    status_code=401,
+                    content={"detail": "Invalid or missing API key."},
+                )
+                await resp(scope, receive, send)
+                return
+
+        await self.app(scope, receive, send)
 
 
 @asynccontextmanager
@@ -53,8 +133,18 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     logger.info("Initializing Tathvyn API server")
     # Initialize shared singletons on app.state
-    app.state.job_queue = JobQueueManager()
-    app.state.research_engine = AdaptiveResearchEngine()
+    from tathvyn.api.v1.routes import get_default_engine, get_default_job_queue
+    from tathvyn.orchestration.degradation import get_degradation_controller
+    from tathvyn.storage.cache import get_cache_manager
+
+    if not getattr(app.state, "job_queue", None):
+        app.state.job_queue = get_default_job_queue()
+    if not getattr(app.state, "research_engine", None):
+        app.state.research_engine = get_default_engine()
+    if not getattr(app.state, "cache_manager", None):
+        app.state.cache_manager = get_cache_manager()
+    if not getattr(app.state, "degradation_controller", None):
+        app.state.degradation_controller = get_degradation_controller()
 
     async def _warmup() -> None:
         try:
@@ -105,10 +195,15 @@ def create_app() -> FastAPI:
                 "https://tathvyn-production.firebaseapp.com",
             ]
 
+    # Register Optional Bearer API Key Auth (before CORS so 401 responses get CORS headers)
+    api_key = settings.api_key.get_secret_value().strip()
+    if api_key:
+        app.add_middleware(ApiKeyAuthMiddleware, api_key=api_key)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cors_origins,
-        allow_credentials=True,
+        allow_credentials="*" not in cors_origins,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"],
     )

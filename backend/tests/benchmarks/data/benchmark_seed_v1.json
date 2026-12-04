@@ -6,7 +6,10 @@
     "expected_public_label": "LIKELY TRUE",
     "claim_type": ["FACTUAL", "SCIENTIFIC"],
     "domain": "ASTROPHYSICS",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "NASA mission documentation states that the James Webb Space Telescope operates in a halo orbit around the Sun-Earth Lagrange Point 2 (L2), approximately 1.5 million kilometers from Earth."
+    ]
   },
   {
     "benchmark_id": "VF-BM-002",
@@ -15,7 +18,10 @@
     "expected_public_label": "LIKELY TRUE",
     "claim_type": ["FACTUAL", "HISTORICAL", "MEDICAL"],
     "domain": "MEDICINE",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "Medical archives record that Scottish bacteriologist Alexander Fleming discovered penicillin in September 1928 while working in his laboratory at St. Mary's Hospital in London."
+    ]
   },
   {
     "benchmark_id": "VF-BM-003",
@@ -24,7 +30,10 @@
     "expected_public_label": "LIKELY TRUE",
     "claim_type": ["FACTUAL", "SCIENTIFIC"],
     "domain": "BIOTECHNOLOGY",
-    "difficulty": "MODERATE"
+    "difficulty": "MODERATE",
+    "evidence_passages": [
+      "Peer-reviewed molecular biology publications in 2012 and 2013 demonstrate that research teams led by Jennifer Doudna, Emmanuelle Charpentier, and Feng Zhang adapted CRISPR-Cas9 for programmable genome editing in eukaryotic cells."
+    ]
   },
   {
     "benchmark_id": "VF-BM-004",
@@ -33,7 +42,10 @@
     "expected_public_label": "LIKELY TRUE",
     "claim_type": ["FACTUAL", "NUMERICAL", "SCIENTIFIC"],
     "domain": "PHYSICS",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "Under the International System of Units adopted by the CGPM in 1983, the speed of light in vacuum is fixed by international definition at exactly 299,792,458 meters per second."
+    ]
   },
   {
     "benchmark_id": "VF-BM-005",
@@ -42,7 +54,10 @@
     "expected_public_label": "LIKELY TRUE",
     "claim_type": ["FACTUAL", "MEDICAL", "SCIENTIFIC"],
     "domain": "MEDICINE",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "Immunology monographs explain that mRNA COVID-19 vaccines deliver messenger RNA encoding a stabilized SARS-CoV-2 spike protein and do not contain live or attenuated virus."
+    ]
   },
   {
     "benchmark_id": "VF-BM-006",
@@ -51,7 +66,10 @@
     "expected_public_label": "LIKELY TRUE",
     "claim_type": ["FACTUAL", "NUMERICAL", "FINANCIAL"],
     "domain": "ECONOMICS",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "The Ministry of Statistics and Programme Implementation (MoSPI) provisional estimates released in May 2024 reported India's real GDP growth at 8.2% for financial year 2023-24."
+    ]
   },
   {
     "benchmark_id": "VF-BM-007",
@@ -60,7 +78,10 @@
     "expected_public_label": "LIKELY TRUE",
     "claim_type": ["FACTUAL", "NUMERICAL", "FINANCIAL"],
     "domain": "BUSINESS",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "SEC filings and corporate announcements confirm that Microsoft closed its acquisition of Activision Blizzard in a deal valued at approximately $68.7 billion on October 13, 2023."
+    ]
   },
   {
     "benchmark_id": "VF-BM-008",
@@ -69,7 +90,10 @@
     "expected_public_label": "LIKELY TRUE",
     "claim_type": ["FACTUAL", "NUMERICAL", "FINANCIAL"],
     "domain": "FINANCE",
-    "difficulty": "MODERATE"
+    "difficulty": "MODERATE",
+    "evidence_passages": [
+      "The European Central Bank Governing Council monetary policy decision on June 6, 2024 lowered its key deposit facility rate by 25 basis points from 4.00% to 3.75%."
+    ]
   },
   {
     "benchmark_id": "VF-BM-009",
@@ -78,7 +102,10 @@
     "expected_public_label": "LIKELY TRUE",
     "claim_type": ["FACTUAL", "NUMERICAL", "FINANCIAL"],
     "domain": "FINANCE",
-    "difficulty": "MODERATE"
+    "difficulty": "MODERATE",
+    "evidence_passages": [
+      "Financial market records show Apple shares briefly climbed past $182.85 on January 3, 2022 during intraday trading, making Apple the first publicly traded company to touch a $3 trillion market capitalization."
+    ]
   },
   {
     "benchmark_id": "VF-BM-010",
@@ -87,7 +114,10 @@
     "expected_public_label": "LIKELY TRUE",
     "claim_type": ["FACTUAL", "NUMERICAL"],
     "domain": "DEMOGRAPHICS",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "The United Nations Department of Economic and Social Affairs estimated that the global human population reached 8.0 billion on November 15, 2022."
+    ]
   },
   {
     "benchmark_id": "VF-BM-011",
@@ -96,7 +126,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["FACTUAL"],
     "domain": "AEROSPACE",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "NASA orbital photography guidance explains that the Great Wall of China is generally not visible to the unaided naked eye from low Earth orbit, whereas cities, airports, and highways are readily seen."
+    ]
   },
   {
     "benchmark_id": "VF-BM-012",
@@ -105,7 +138,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["FACTUAL", "NUMERICAL", "SCIENTIFIC"],
     "domain": "NEUROSCIENCE",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "Neuroimaging studies show humans do not use only 10% of their brain; virtually all regions of the human brain show metabolic and neural activity across normal daily function."
+    ]
   },
   {
     "benchmark_id": "VF-BM-013",
@@ -114,7 +150,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["FACTUAL", "HISTORICAL"],
     "domain": "HISTORY",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "Archival report cards from Aarau cantonal school show Albert Einstein did not fail mathematics; he earned top grades of 6 out of 6 in algebra, geometry, and physics."
+    ]
   },
   {
     "benchmark_id": "VF-BM-014",
@@ -123,7 +162,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["FACTUAL"],
     "domain": "EVENTS",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "The Eiffel Tower operating authority confirmed the monument was not painted gold permanently; it retained its gold-brown 'yellow-brown' protective coating during its 20th repainting campaign."
+    ]
   },
   {
     "benchmark_id": "VF-BM-015",
@@ -132,7 +174,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["FACTUAL", "ATTRIBUTION"],
     "domain": "BUSINESS",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "Amazon corporate filings state Jeff Bezos was succeeded as Amazon CEO by Andy Jassy on July 5, 2021, not by Microsoft CEO Satya Nadella."
+    ]
   },
   {
     "benchmark_id": "VF-BM-016",
@@ -141,7 +186,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["FACTUAL", "NUMERICAL", "FINANCIAL"],
     "domain": "FINANCE",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "Federal Reserve FOMC statements from 2023 show the benchmark federal funds target range peaked at 5.25% to 5.50% in July 2023, well below 15%."
+    ]
   },
   {
     "benchmark_id": "VF-BM-017",
@@ -150,7 +198,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["FACTUAL", "MEDICAL"],
     "domain": "MEDICINE",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "CDC clinical guidelines state antibiotics do not work against viruses such as influenza or rhinovirus; antibiotics target bacterial infections only."
+    ]
   },
   {
     "benchmark_id": "VF-BM-018",
@@ -159,7 +210,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["FACTUAL"],
     "domain": "GEOGRAPHY",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "Geographical survey records place Mount Everest in the Mahalangur Himal sub-range along the border between Nepal and Tibet (China), not inside India."
+    ]
   },
   {
     "benchmark_id": "VF-BM-019",
@@ -168,7 +222,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["FACTUAL", "POLITICAL", "HISTORICAL"],
     "domain": "POLITICS",
-    "difficulty": "MODERATE"
+    "difficulty": "MODERATE",
+    "evidence_passages": [
+      "US Senate treaty records show the United States never ratified the Kyoto Protocol in 1998; although signed by the Clinton administration, it was never submitted for Senate ratification."
+    ]
   },
   {
     "benchmark_id": "VF-BM-020",
@@ -177,7 +234,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["FACTUAL", "HISTORICAL"],
     "domain": "COMPUTING",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "Computing history documentation credits Guido van Rossum with creating Python in the late 1980s at CWI in the Netherlands, whereas Dennis Ritchie created the C language at Bell Labs in 1972."
+    ]
   },
   {
     "benchmark_id": "VF-BM-021",
@@ -186,7 +246,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["FACTUAL", "NUMERICAL"],
     "domain": "CLIMATE",
-    "difficulty": "MODERATE"
+    "difficulty": "MODERATE",
+    "evidence_passages": [
+      "International Energy Agency and Global Carbon Project data indicate global carbon dioxide emissions fell by roughly 5.4% in 2020 during pandemic lockdowns, nowhere near 50%."
+    ]
   },
   {
     "benchmark_id": "VF-BM-022",
@@ -195,7 +258,12 @@
     "expected_public_label": "PARTIALLY TRUE",
     "claim_type": ["FACTUAL", "NUMERICAL"],
     "domain": "BUSINESS",
-    "difficulty": "MODERATE"
+    "difficulty": "MODERATE",
+    "evidence_passages": [
+      "Tesla's 2023 annual production and delivery report stated the company achieved a new annual vehicle delivery record in 2023.",
+      "Official Tesla Q4 2023 filings report global 2023 deliveries totaled 1,808,581 vehicles rather than 2.5 million.",
+      "Analysts confirmed Tesla set a company record in 2023, though full-year deliveries did not reach 2.5 million units."
+    ]
   },
   {
     "benchmark_id": "VF-BM-023",
@@ -204,7 +272,11 @@
     "expected_public_label": "PARTIALLY TRUE",
     "claim_type": ["FACTUAL", "NUMERICAL", "FINANCIAL"],
     "domain": "ECONOMICS",
-    "difficulty": "MODERATE"
+    "difficulty": "MODERATE",
+    "evidence_passages": [
+      "Bureau of Labor Statistics data show the US unemployment rate fell to 3.4% in early 2023, matching the lowest level in more than 50 years since 1969.",
+      "Federal Reserve labor statistics confirm the US unemployment rate did not fall to 1.5% in 2023; monthly rates remained between 3.4% and 3.9%."
+    ]
   },
   {
     "benchmark_id": "VF-BM-024",
@@ -213,7 +285,11 @@
     "expected_public_label": "PARTIALLY TRUE",
     "claim_type": ["FACTUAL", "HISTORICAL"],
     "domain": "TECH",
-    "difficulty": "MODERATE"
+    "difficulty": "MODERATE",
+    "evidence_passages": [
+      "Corporate records confirm OpenAI was announced in December 2015 by a founding group including Sam Altman, Elon Musk, Greg Brockman, and Ilya Sutskever.",
+      "OpenAI was originally incorporated in December 2015 as a non-profit research organization rather than a for-profit public corporation."
+    ]
   },
   {
     "benchmark_id": "VF-BM-025",
@@ -222,7 +298,11 @@
     "expected_public_label": "PARTIALLY TRUE",
     "claim_type": ["FACTUAL", "HISTORICAL", "TEMPORAL"],
     "domain": "HISTORY",
-    "difficulty": "MODERATE"
+    "difficulty": "MODERATE",
+    "evidence_passages": [
+      "NASA Apollo 11 flight logs confirm the Lunar Module Eagle landed Neil Armstrong and Buzz Aldrin on the Moon on July 20, 1969.",
+      "Mission telemetry shows Neil Armstrong and Buzz Aldrin spent about 21 hours and 36 minutes on the lunar surface, not 3 weeks."
+    ]
   },
   {
     "benchmark_id": "VF-BM-026",
@@ -231,7 +311,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["FACTUAL", "POLITICAL", "TEMPORAL"],
     "domain": "POLITICS",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "European Union treaties confirm the United Kingdom formally withdrew from the European Union on January 31, 2020 and is no longer an EU member state."
+    ]
   },
   {
     "benchmark_id": "VF-BM-027",
@@ -240,7 +323,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["FACTUAL", "POLITICAL", "TEMPORAL"],
     "domain": "POLITICS",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "White House presidential records show Barack Obama left office in January 2017 after serving two terms and is not the sitting US president in 2026."
+    ]
   },
   {
     "benchmark_id": "VF-BM-028",
@@ -249,7 +335,10 @@
     "expected_public_label": "LIKELY TRUE",
     "claim_type": ["FACTUAL", "HISTORICAL", "TEMPORAL"],
     "domain": "HISTORY",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "Royal household archives state Queen Elizabeth II acceded to the throne on February 6, 1952 and reigned as monarch of the United Kingdom until her death on September 8, 2022."
+    ]
   },
   {
     "benchmark_id": "VF-BM-029",
@@ -258,7 +347,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["FACTUAL", "SCIENTIFIC", "TEMPORAL"],
     "domain": "ASTRONOMY",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "Under International Astronomical Union Resolution B5 adopted in 2006, Pluto is classified as a dwarf planet rather than a major planet as of 2025."
+    ]
   },
   {
     "benchmark_id": "VF-BM-030",
@@ -267,7 +359,11 @@
     "expected_public_label": "PARTIALLY TRUE",
     "claim_type": ["FACTUAL", "BUSINESS", "TEMPORAL"],
     "domain": "BUSINESS",
-    "difficulty": "MODERATE"
+    "difficulty": "MODERATE",
+    "evidence_passages": [
+      "Court and business filings show Twitter operated its main corporate headquarters in San Francisco before relocating headquarters operations in 2024.",
+      "Nevada corporate filings state Twitter Inc. was merged into X Corp. in 2023 and no longer operates under the corporate name Twitter Inc."
+    ]
   },
   {
     "benchmark_id": "VF-BM-031",
@@ -276,7 +372,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["ATTRIBUTION", "HISTORICAL"],
     "domain": "HISTORY",
-    "difficulty": "MODERATE"
+    "difficulty": "MODERATE",
+    "evidence_passages": [
+      "The International Churchill Society notes there is no documented evidence in Winston Churchill's speeches, letters, or 1940 archives that he ever said 'If you're going through hell, keep going.'"
+    ]
   },
   {
     "benchmark_id": "VF-BM-032",
@@ -285,7 +384,10 @@
     "expected_public_label": "LIKELY TRUE",
     "claim_type": ["ATTRIBUTION", "HISTORICAL"],
     "domain": "HISTORY",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "NASA Apollo 11 voice transcripts verify Neil Armstrong spoke the words 'That's one small step for [a] man, one giant leap for mankind' upon stepping onto the Moon on July 20, 1969."
+    ]
   },
   {
     "benchmark_id": "VF-BM-033",
@@ -294,7 +396,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["ATTRIBUTION", "HISTORICAL"],
     "domain": "HISTORY",
-    "difficulty": "MODERATE"
+    "difficulty": "MODERATE",
+    "evidence_passages": [
+      "Nobel Prize archives of Marie Curie's 1911 banquet speech do not contain the quote 'Be less curious about people and more curious about ideas'; historians confirm the phrasing is misattributed."
+    ]
   },
   {
     "benchmark_id": "VF-BM-034",
@@ -303,7 +408,10 @@
     "expected_public_label": "LIKELY TRUE",
     "claim_type": ["ATTRIBUTION", "HISTORICAL"],
     "domain": "HISTORY",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "US National Archives records document Martin Luther King Jr. delivering his 'I Have a Dream' speech from the steps of the Lincoln Memorial during the March on Washington on August 28, 1963."
+    ]
   },
   {
     "benchmark_id": "VF-BM-035",
@@ -312,7 +420,10 @@
     "expected_public_label": "LIKELY FALSE",
     "claim_type": ["ATTRIBUTION", "HISTORICAL"],
     "domain": "TECH",
-    "difficulty": "MODERATE"
+    "difficulty": "MODERATE",
+    "evidence_passages": [
+      "Quote investigators and Bill Gates himself state there is no contemporary evidence that Gates made the 1981 remark '640K of memory ought to be enough for anybody.'"
+    ]
   },
   {
     "benchmark_id": "VF-BM-036",
@@ -321,7 +432,11 @@
     "expected_public_label": "PARTIALLY TRUE",
     "claim_type": ["FACTUAL", "COMPOUND", "FINANCIAL"],
     "domain": "TECH",
-    "difficulty": "HARD"
+    "difficulty": "HARD",
+    "evidence_passages": [
+      "Corporate history records confirm Google was incorporated by Larry Page and Sergey Brin on September 4, 1998.",
+      "SEC S-1 and prospectus filings show Google's IPO took place on NASDAQ in August 2004 and raised about $1.67 billion, not $50 billion on the NYSE in 2000."
+    ]
   },
   {
     "benchmark_id": "VF-BM-037",
@@ -330,7 +445,11 @@
     "expected_public_label": "PARTIALLY TRUE",
     "claim_type": ["FACTUAL", "COMPOUND", "HISTORICAL"],
     "domain": "GEOGRAPHY",
-    "difficulty": "MODERATE"
+    "difficulty": "MODERATE",
+    "evidence_passages": [
+      "Engineering surveys state the Panama Canal is approximately 50 miles (82 km) long and connects the Atlantic and Pacific oceans.",
+      "Historical records confirm the Panama Canal was completed and opened by the United States in 1914 after an earlier French construction attempt failed."
+    ]
   },
   {
     "benchmark_id": "VF-BM-038",
@@ -339,7 +458,10 @@
     "expected_public_label": "LIKELY TRUE",
     "claim_type": ["FACTUAL", "COMPOUND", "SCIENTIFIC"],
     "domain": "GENETICS",
-    "difficulty": "MODERATE"
+    "difficulty": "MODERATE",
+    "evidence_passages": [
+      "National Human Genome Research Institute archives record that the Human Genome Project launched in October 1990, was completed in April 2003, and received primary US funding from the Department of Energy and the NIH."
+    ]
   },
   {
     "benchmark_id": "VF-BM-039",
@@ -348,7 +470,11 @@
     "expected_public_label": "PARTIALLY TRUE",
     "claim_type": ["FACTUAL", "COMPOUND", "POLITICAL"],
     "domain": "GEOPOLITICS",
-    "difficulty": "HARD"
+    "difficulty": "HARD",
+    "evidence_passages": [
+      "NATO accession records confirm Sweden became NATO's 32nd member state on March 7, 2024.",
+      "Contrary to claims of rejection, Finland formally joined NATO on April 4, 2023 as the alliance's 31st member state."
+    ]
   },
   {
     "benchmark_id": "VF-BM-040",
@@ -357,7 +483,11 @@
     "expected_public_label": "PARTIALLY TRUE",
     "claim_type": ["FACTUAL", "COMPOUND"],
     "domain": "HARDWARE",
-    "difficulty": "MODERATE"
+    "difficulty": "MODERATE",
+    "evidence_passages": [
+      "Nvidia technical specifications document the Hopper H100 GPU architecture unveiled and released into production in 2022.",
+      "Semiconductor foundry disclosures show the Nvidia H100 GPU is fabricated by TSMC on a custom 4N process in Taiwan, not manufactured by Intel in Oregon."
+    ]
   },
   {
     "benchmark_id": "VF-BM-041",
@@ -366,7 +496,10 @@
     "expected_public_label": "UNVERIFIED",
     "claim_type": ["FACTUAL"],
     "domain": "BUSINESS",
-    "difficulty": "HARD"
+    "difficulty": "HARD",
+    "evidence_passages": [
+      "No regulatory filings, travel manifests, or public corporate disclosures mention any meeting in Zurich on January 14, 2026 between executives of those firms."
+    ]
   },
   {
     "benchmark_id": "VF-BM-042",
@@ -375,7 +508,10 @@
     "expected_public_label": "UNVERIFIED",
     "claim_type": ["FACTUAL", "POLITICAL"],
     "domain": "GEOPOLITICS",
-    "difficulty": "HARD"
+    "difficulty": "HARD",
+    "evidence_passages": [
+      "Trade ministry bulletins and diplomatic press briefings contain no documentation or confirmation of an unwritten lithium export restriction pact."
+    ]
   },
   {
     "benchmark_id": "VF-BM-043",
@@ -384,7 +520,10 @@
     "expected_public_label": "UNVERIFIED",
     "claim_type": ["FACTUAL"],
     "domain": "CRYPTOGRAPHY",
-    "difficulty": "HARD"
+    "difficulty": "HARD",
+    "evidence_passages": [
+      "The true civil identity, birthplace, and nationality of Bitcoin's pseudonymous creator Satoshi Nakamoto remain unverified in public cryptographic records."
+    ]
   },
   {
     "benchmark_id": "VF-BM-044",
@@ -393,7 +532,10 @@
     "expected_public_label": "UNVERIFIED",
     "claim_type": ["FACTUAL", "FINANCIAL"],
     "domain": "VENTURE_CAPITAL",
-    "difficulty": "HARD"
+    "difficulty": "HARD",
+    "evidence_passages": [
+      "Public SEC Form D databases and venture capital indices show no verified filings or announcements regarding a $100M Series A round for QuantumVort."
+    ]
   },
   {
     "benchmark_id": "VF-BM-045",
@@ -402,7 +544,10 @@
     "expected_public_label": "UNVERIFIED",
     "claim_type": ["FACTUAL", "NUMERICAL", "HISTORICAL"],
     "domain": "ANCIENT_HISTORY",
-    "difficulty": "HARD"
+    "difficulty": "HARD",
+    "evidence_passages": [
+      "Classical scholarship notes ancient estimates for the Library of Alexandria range broadly from tens of thousands to 400,000-700,000 rolls, with no surviving catalog recording an exact figure."
+    ]
   },
   {
     "benchmark_id": "VF-BM-046",
@@ -411,7 +556,10 @@
     "expected_public_label": "UNVERIFIABLE",
     "claim_type": ["OPINION"],
     "domain": "SUBJECTIVE",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "Consumer flavor preference surveys reflect personal taste rather than an objective physical fact."
+    ]
   },
   {
     "benchmark_id": "VF-BM-047",
@@ -420,7 +568,10 @@
     "expected_public_label": "UNVERIFIABLE",
     "claim_type": ["NORMATIVE", "POLITICAL"],
     "domain": "POLICY",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "Economic policy literature presents competing normative arguments on optimal corporate tax rates."
+    ]
   },
   {
     "benchmark_id": "VF-BM-048",
@@ -429,7 +580,10 @@
     "expected_public_label": "UNVERIFIABLE",
     "claim_type": ["OPINION"],
     "domain": "AESTHETICS",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "Art criticism treats aesthetic comparisons across historical periods as subjective value judgments."
+    ]
   },
   {
     "benchmark_id": "VF-BM-049",
@@ -438,7 +592,10 @@
     "expected_public_label": "UNVERIFIABLE",
     "claim_type": ["SCIENTIFIC", "OPINION"],
     "domain": "PHILOSOPHY",
-    "difficulty": "HARD"
+    "difficulty": "HARD",
+    "evidence_passages": [
+      "The Orchestrated Objective Reduction hypothesis remains an active, unresolved debate in philosophy of mind and biophysics."
+    ]
   },
   {
     "benchmark_id": "VF-BM-050",
@@ -447,6 +604,9 @@
     "expected_public_label": "UNVERIFIABLE",
     "claim_type": ["NORMATIVE"],
     "domain": "ETHICS",
-    "difficulty": "EASY"
+    "difficulty": "EASY",
+    "evidence_passages": [
+      "Ethics scholarship treats moral permissibility questions around creative AI use as normative rather than empirical."
+    ]
   }
 ]

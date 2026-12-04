@@ -1,4 +1,4 @@
-"""Pydantic v2 Request, Response, and Error Schemas for VeriFact REST API."""
+"""Pydantic v2 Request, Response, and Error Schemas for Tathvyn REST API."""
 
 from datetime import UTC, datetime
 from typing import Any

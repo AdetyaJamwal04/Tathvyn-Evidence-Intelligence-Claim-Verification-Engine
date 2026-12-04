@@ -1,1 +1,1 @@
-"""CLI scripts for VeriFact."""
+"""CLI scripts for Tathvyn."""

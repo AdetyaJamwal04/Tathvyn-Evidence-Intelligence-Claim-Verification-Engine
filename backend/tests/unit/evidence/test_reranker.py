@@ -29,3 +29,25 @@ async def test_reranker_empty_input() -> None:
     """Verify empty input handling."""
     reranker = BGERerankerModel()
     assert await reranker.rerank("query", []) == []
+
+
+@pytest.mark.asyncio
+async def test_reranker_preserves_semantic_candidate_past_16_cutoff(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify candidates beyond index 16 without exact keyword overlap are still scored."""
+
+    class FakeModel:
+        def predict(self, pairs: list[list[str]], batch_size: int = 16) -> list[float]:
+            return [5.0 if "orbital" in p[1] else -2.0 for p in pairs]
+
+    reranker = BGERerankerModel()
+    monkeypatch.setattr(reranker, "_get_model", lambda: FakeModel())
+
+    # First 20 passages contain exact word "space" (passes lexical overlap) but are irrelevant;
+    # 21st passage uses synonym "orbital" without "space" or "telescope".
+    passages = [(f"p{i}", f"space news item {i}") for i in range(20)]
+    passages.append(("p20", "Lagrange orbital telemetry observatory."))
+
+    ranked = await reranker.rerank("space telescope", passages, top_k=1)
+    assert ranked[0].passage_id == "p20"

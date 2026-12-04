@@ -33,3 +33,20 @@ def test_no_numerical_assertions() -> None:
 
     assert result.is_compatible is True
     assert result.validation_status == "NO_NUMERICAL_ASSERTION"
+
+
+def test_multi_number_claim_fails_when_second_number_mismatches() -> None:
+    """Verify multi-number claims fail if any asserted quantity contradicts evidence."""
+    claim = "The company operates 500 stores and generated $100 million in revenue."
+    evidence = "The company operates 500 stores and generated $999 billion in revenue."
+    result = validate_numerical_consistency(claim, evidence, relative_tolerance=0.08)
+
+    assert result.is_compatible is False
+    assert result.validation_status == "NUMERICAL_MISMATCH"
+
+
+def test_indian_and_international_unit_scaling() -> None:
+    """Verify Crore/Lakh/Million/Billion unit scaling and unit-attached tokens like 100M."""
+    assert validate_numerical_consistency("Project cost 10 crore.", "Project cost 100 million.").is_compatible is True
+    assert validate_numerical_consistency("Project cost 10 crore.", "Project cost 10 lakh.").is_compatible is False
+    assert validate_numerical_consistency("Raised 100M.", "Raised 500M.").is_compatible is False

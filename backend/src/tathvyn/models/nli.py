@@ -19,7 +19,7 @@ _NLI_LOAD_FAILED: bool = False
 
 
 class DeBERTaNLIModel(NLIModel):
-    """NLI stance classifier using microsoft/deberta-v3-large-mnli."""
+    """NLI stance classifier wrapping the configured HuggingFace NLI pipeline."""
 
     def __init__(self, model_name: str | None = None, device: str | None = None) -> None:
         settings = get_settings()
@@ -191,7 +191,7 @@ class DeBERTaNLIModel(NLIModel):
             )
 
 
-def probe_nli_model() -> dict:
+def probe_nli_model() -> dict[str, Any]:
     """Probe NLI model load status. Call at startup to surface fallback mode."""
     global _NLI_LOAD_FAILED, _NLI_PIPELINE
     model = DeBERTaNLIModel()

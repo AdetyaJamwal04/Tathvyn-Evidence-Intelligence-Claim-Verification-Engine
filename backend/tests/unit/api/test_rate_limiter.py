@@ -28,7 +28,33 @@ def test_rate_limiter_sliding_window_logic() -> None:
 
 @pytest.mark.asyncio
 async def test_rate_limit_middleware_headers_and_429() -> None:
+    from uuid import UUID
+
+    from tathvyn.common.enums import InternalVerdict, PublicVerdict, ResearchDepth
+    from tathvyn.common.models.verdict import VerdictDecision
+
+    class FastDummyEngine:
+        async def verify(
+            self,
+            claim_text: str,
+            depth: ResearchDepth = ResearchDepth.STANDARD,
+            request_id: UUID | None = None,
+        ) -> tuple[VerdictDecision, object]:
+            return (
+                VerdictDecision(
+                    verdict=InternalVerdict.SUPPORTED,
+                    public_label=PublicVerdict.LIKELY_TRUE,
+                    confidence=0.9,
+                    evidence_sufficiency=0.9,
+                    stop_reason="OK",
+                    summary_text="ok",
+                    citations=[],
+                ),
+                object(),
+            )
+
     app = create_app()
+    app.state.research_engine = FastDummyEngine()
 
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"
@@ -45,3 +71,46 @@ async def test_rate_limit_middleware_headers_and_429() -> None:
         assert resp.status_code == 200
         assert "X-RateLimit-Limit" in resp.headers
         assert "X-RateLimit-Remaining" in resp.headers
+
+
+@pytest.mark.asyncio
+async def test_polling_get_research_job_not_rate_limited() -> None:
+    """Verify polling GET /api/v1/research/{job_id} is exempt from verification rate limits."""
+    app = create_app()
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        poll_resp = await client.get("/api/v1/research/00000000-0000-0000-0000-000000000000")
+        assert poll_resp.status_code == 404
+        assert "X-RateLimit-Limit" not in poll_resp.headers
+
+
+@pytest.mark.asyncio
+async def test_rate_limit_ignores_spoofed_leftmost_xff_and_returns_429() -> None:
+    """Verify X-Forwarded-For uses rightmost untrusted hop and enforces HTTP 429 cleanly."""
+    from fastapi import FastAPI
+
+    from tathvyn.api.rate_limiter import RateLimitMiddleware
+
+    test_app = FastAPI()
+    test_app.add_middleware(RateLimitMiddleware, max_requests=2, window_seconds=60)
+
+    @test_app.post("/api/v1/check")
+    async def ok_check() -> dict[str, str]:
+        return {"status": "ok"}
+
+    async with AsyncClient(transport=ASGITransport(app=test_app), base_url="http://test") as client:
+        for spoof in ("10.0.0.1", "10.0.0.2"):
+            r = await client.post(
+                "/api/v1/check",
+                headers={"X-Forwarded-For": f"{spoof}, 203.0.113.9, 127.0.0.1"},
+            )
+            assert r.status_code == 200
+
+        blocked = await client.post(
+            "/api/v1/check",
+            headers={"X-Forwarded-For": "10.0.0.3, 203.0.113.9, 127.0.0.1"},
+        )
+        assert blocked.status_code == 429
+        assert "Retry-After" in blocked.headers

@@ -8,12 +8,10 @@ from __future__ import annotations
 
 import time
 from collections import OrderedDict, deque
-from collections.abc import Awaitable, Callable
-from typing import Any
 
-from fastapi import Request, Response
 from fastapi.responses import JSONResponse
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from tathvyn.api.schemas import RFC7807ProblemDetails
 from tathvyn.common.logging import get_logger
@@ -81,71 +79,89 @@ class RateLimiter:
         self._clients.clear()
 
 
-class RateLimitMiddleware(BaseHTTPMiddleware):
-    """FastAPI/Starlette middleware enforcing rate limits on verification endpoints."""
+class RateLimitMiddleware:
+    """Pure ASGI middleware enforcing rate limits on mutating verification endpoints without buffering streams."""
 
     def __init__(
         self,
-        app: Any,
+        app: ASGIApp,
         rate_limiter: RateLimiter | None = None,
         max_requests: int = 60,
         window_seconds: int = 60,
         trusted_proxies: set[str] | None = None,
     ) -> None:
-        super().__init__(app)
+        self.app = app
         self.rate_limiter = rate_limiter or RateLimiter()
         self.max_requests = max_requests
         self.window_seconds = window_seconds
         self.trusted_proxies = trusted_proxies or DEFAULT_TRUSTED_PROXIES
 
-    async def dispatch(
-        self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
-    ) -> Response:
-        # Only rate-limit API mutating and verification routes
-        path = request.url.path
-        if path.startswith("/api/v1/check") or path.startswith("/api/v1/research") or path.startswith("/api/v1/verify"):
-            direct_ip = request.client.host if request.client else "127.0.0.1"
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
 
-            # Only trust X-Forwarded-For if client directly connects from a trusted proxy
-            if direct_ip in self.trusted_proxies and "X-Forwarded-For" in request.headers:
-                forwarded_for = request.headers.get("X-Forwarded-For", "").split(",")
-                client_ip = forwarded_for[0].strip() if forwarded_for else direct_ip
-            else:
-                client_ip = direct_ip
+        method = str(scope.get("method", "GET")).upper()
+        path = str(scope.get("path", ""))
+        is_limited_route = method in ("POST", "PUT", "PATCH") and (
+            path.startswith("/api/v1/check")
+            or path.startswith("/api/v1/research")
+            or path.startswith("/api/v1/verify")
+        )
+        if not is_limited_route:
+            await self.app(scope, receive, send)
+            return
 
-            allowed, remaining, retry_after = self.rate_limiter.is_allowed(
-                client_id=client_ip,
-                max_requests=self.max_requests,
-                window_seconds=self.window_seconds,
+        client_info = scope.get("client")
+        direct_ip = client_info[0] if client_info else "127.0.0.1"
+        headers = Headers(scope=scope)
+        if direct_ip in self.trusted_proxies and "x-forwarded-for" in headers:
+            forwarded_hops = [h.strip() for h in headers.get("x-forwarded-for", "").split(",") if h.strip()]
+            client_ip = next(
+                (hop for hop in reversed(forwarded_hops) if hop not in self.trusted_proxies),
+                direct_ip,
             )
+        else:
+            client_ip = direct_ip
 
-            if not allowed:
-                logger.warning(
-                    "Rate limit exceeded",
-                    client_ip=client_ip,
-                    path=path,
-                    retry_after=retry_after,
-                )
-                problem = RFC7807ProblemDetails(
-                    type="https://Tathvyn.org/errors/rate-limit-exceeded",
-                    title="Too Many Requests",
-                    status=429,
-                    detail=f"Rate limit exceeded. Please retry after {retry_after} seconds.",
-                    instance=path,
-                    error_code="RATE_LIMIT_EXCEEDED",
-                )
-                error_response = JSONResponse(
-                    status_code=429,
-                    content=problem.model_dump(exclude_none=True),
-                )
-                error_response.headers["Retry-After"] = str(retry_after)
-                error_response.headers["X-RateLimit-Limit"] = str(self.max_requests)
-                error_response.headers["X-RateLimit-Remaining"] = "0"
-                return error_response
+        allowed, remaining, retry_after = self.rate_limiter.is_allowed(
+            client_id=client_ip,
+            max_requests=self.max_requests,
+            window_seconds=self.window_seconds,
+        )
 
-            response: Response = await call_next(request)
-            response.headers["X-RateLimit-Limit"] = str(self.max_requests)
-            response.headers["X-RateLimit-Remaining"] = str(remaining)
-            return response
+        if not allowed:
+            logger.warning(
+                "Rate limit exceeded",
+                client_ip=client_ip,
+                path=path,
+                retry_after=retry_after,
+            )
+            problem = RFC7807ProblemDetails(
+                type="https://Tathvyn.org/errors/rate-limit-exceeded",
+                title="Too Many Requests",
+                status=429,
+                detail=f"Rate limit exceeded. Please retry after {retry_after} seconds.",
+                instance=path,
+                error_code="RATE_LIMIT_EXCEEDED",
+            )
+            error_response = JSONResponse(
+                status_code=429,
+                content=problem.model_dump(mode="json", exclude_none=True),
+                headers={
+                    "Retry-After": str(retry_after),
+                    "X-RateLimit-Limit": str(self.max_requests),
+                    "X-RateLimit-Remaining": "0",
+                },
+            )
+            await error_response(scope, receive, send)
+            return
 
-        return await call_next(request)
+        async def send_with_rate_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                resp_headers = MutableHeaders(scope=message)
+                resp_headers["X-RateLimit-Limit"] = str(self.max_requests)
+                resp_headers["X-RateLimit-Remaining"] = str(remaining)
+            await send(message)
+
+        await self.app(scope, receive, send_with_rate_headers)

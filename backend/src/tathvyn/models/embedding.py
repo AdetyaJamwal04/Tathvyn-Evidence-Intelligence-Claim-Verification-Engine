@@ -4,6 +4,7 @@ Wraps sentence-transformers with BAAI/bge-small-en-v1.5 (384 dimensions)
 producing normalized vector embeddings for pgvector storage.
 """
 
+import asyncio
 from typing import Any
 
 from tathvyn.common.config import get_settings
@@ -56,9 +57,10 @@ class BGEEmbeddingModel(EmbeddingModel):
         if not texts:
             return []
 
-        model = self._get_model()
+        model = await asyncio.to_thread(self._get_model)
         if model is not None:
-            embeddings = model.encode(
+            embeddings = await asyncio.to_thread(
+                model.encode,
                 texts,
                 normalize_embeddings=True,
                 batch_size=32,

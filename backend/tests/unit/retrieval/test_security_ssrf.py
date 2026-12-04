@@ -1,5 +1,7 @@
 """Tests for SSRF Defense and Network Security Pipeline."""
 
+import socket
+
 import pytest
 
 from tathvyn.common.exceptions import SecurityViolationError, SSRFAttemptError
@@ -59,3 +61,38 @@ def test_invalid_scheme_rejection() -> None:
 
     with pytest.raises(SecurityViolationError):
         validate_url_security("gopher://evil.com")
+
+
+def test_mixed_public_and_private_dns_ips_blocked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify DNS response containing both public and private IPs raises SSRFAttemptError."""
+
+    def fake_getaddrinfo(*_args: object, **_kwargs: object) -> list[tuple[object, ...]]:
+        return [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 0)),
+        ]
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+    with pytest.raises(SSRFAttemptError):
+        validate_url_security("https://rebind.example.com/data")
+
+
+@pytest.mark.asyncio
+async def test_async_validate_and_resolve_returns_pinned_ip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify async SSRF check resolves via event loop and returns pinned public IP."""
+    import asyncio
+
+    from tathvyn.retrieval.security import validate_and_resolve_url
+
+    async def fake_async_getaddrinfo(
+        host: str, port: object, **kwargs: object
+    ) -> list[tuple[object, ...]]:
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+
+    loop = asyncio.get_running_loop()
+    monkeypatch.setattr(loop, "getaddrinfo", fake_async_getaddrinfo)
+    url, pinned_ip = await validate_and_resolve_url("https://example.com/page")
+    assert url == "https://example.com/page"
+    assert pinned_ip == "93.184.216.34"

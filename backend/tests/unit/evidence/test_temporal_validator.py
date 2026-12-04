@@ -31,3 +31,21 @@ def test_unconstrained_claim_temporal() -> None:
 
     assert result.is_temporally_valid is True
     assert result.status == "UNCONSTRAINED_TEMPORAL"
+
+
+def test_one_year_off_by_one_is_discrepancy() -> None:
+    """Verify a 1-year difference is flagged as TEMPORAL_DISCREPANCY."""
+    result = validate_temporal_alignment("The satellite launched in 2022.", "The satellite launched in 2023.")
+    assert result.is_temporally_valid is False
+    assert result.status == "TEMPORAL_DISCREPANCY"
+
+
+def test_published_year_does_not_mask_event_year_mismatch() -> None:
+    """Verify article publish year does not override explicit conflicting event year in text."""
+    result = validate_temporal_alignment(
+        "The treaty was signed in 2020.",
+        "Historical archive from 2018 confirms the treaty signing.",
+        evidence_published_year=2020,
+    )
+    assert result.is_temporally_valid is False
+    assert result.status == "TEMPORAL_DISCREPANCY"

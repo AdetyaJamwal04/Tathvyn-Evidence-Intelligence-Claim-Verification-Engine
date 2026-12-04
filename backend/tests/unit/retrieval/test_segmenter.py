@@ -44,3 +44,8 @@ def test_long_document_overlapping_passages() -> None:
 def test_empty_text_segmentation() -> None:
     """Verify empty text returns an empty list."""
     assert segment_document_text(uuid4(), "") == []
+
+
+def test_short_sub_10_char_text_filtered() -> None:
+    """Verify sub-10-character noise strings return no passages."""
+    assert segment_document_text(uuid4(), "OK 404!") == []

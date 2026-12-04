@@ -73,3 +73,30 @@ def test_atomic_evaluation_conflicted() -> None:
 
     result = evaluator.evaluate_atomic_claim(state)
     assert result.verdict == AtomicClaimVerdict.CONFLICTED
+
+
+def test_atomic_evaluation_zero_support_without_contradiction_is_insufficient() -> None:
+    """Verify neutral context passages without contradiction stay INSUFFICIENT, not REFUTED."""
+    evaluator = AtomicClaimVerdictEvaluator()
+    atomic_id = uuid4()
+    neutral_items = [
+        Evidence(
+            atomic_claim_id=atomic_id,
+            passage_id=uuid4(),
+            relationship=EvidenceRelationship.NEUTRAL,
+            relevance_score=0.70,
+            independence_score=1.0,
+        )
+        for _ in range(3)
+    ]
+
+    state = EvidenceState(
+        atomic_claim_id=atomic_id,
+        supporting_evidence=[],
+        contradicting_evidence=[],
+        context_evidence=neutral_items,
+        coverage_score=0.50,
+    )
+
+    result = evaluator.evaluate_atomic_claim(state)
+    assert result.verdict == AtomicClaimVerdict.INSUFFICIENT

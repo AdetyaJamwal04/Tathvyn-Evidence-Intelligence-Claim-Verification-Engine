@@ -15,7 +15,7 @@ from tathvyn.common.models.evidence import Evidence, EvidenceState
 from tathvyn.common.models.provenance import ProvenanceGroup
 from tathvyn.common.models.source import Document, Passage
 from tathvyn.evidence.conflict_detector import ConflictDetector
-from tathvyn.evidence.provenance import ProvenanceClusterer
+from tathvyn.evidence.provenance import ProvenanceClusterer, _extract_domain
 from tathvyn.evidence.validators.numerical_validator import validate_numerical_consistency
 from tathvyn.evidence.validators.temporal_validator import validate_temporal_alignment
 from tathvyn.models.interfaces import NLIModel, RerankerModel
@@ -60,14 +60,13 @@ _DOMAIN_QUALITY_MAP: dict[str, float] = {
 }
 
 
-def _get_source_quality_score(doc) -> float:
+def _get_source_quality_score(doc: Document | None) -> float:
     """Derive a quality score [0.72, 0.97] from the document's domain."""
     if doc is None:
         return 0.75
     url = getattr(doc, "canonical_url", None) or getattr(doc, "url", "") or ""
-    try:
-        domain = url.split("/")[2].lower() if "/" in url else url.lower()
-    except Exception:
+    domain = _extract_domain(url).split(":")[0]
+    if domain == "unknown":
         return 0.75
     # Exact match
     if domain in _DOMAIN_QUALITY_MAP:
@@ -156,27 +155,52 @@ class EvidenceAssessmentEngine:
                 evidence_published_year=doc.published_at.year if doc and doc.published_at else None,
             )
 
-            # Entity relevance gate: a passage cannot CONTRADICT a claim if it does not even mention the claim's core topic
+            # Entity/topic relevance gate: ignore generic words so off-topic passages cannot contradict
             relationship = stance.relationship
-            claim_keywords = [
-                w.lower() for w in re.findall(r"\b[a-zA-Z]{3,}\b", atomic_claim.text)
-                if w.lower() not in ("the", "and", "that", "this", "for", "with", "was", "are", "were", "been", "from", "most", "among")
-            ]
+            topic_terms = [w.lower() for w in atomic_claim.entities if len(w) >= 3]
+            if not topic_terms:
+                topic_terms = [
+                    w.lower()
+                    for w in re.findall(r"\b[a-zA-Z]{4,}\b", atomic_claim.text)
+                    if w.lower()
+                    not in (
+                        "that",
+                        "this",
+                        "with",
+                        "were",
+                        "been",
+                        "from",
+                        "most",
+                        "among",
+                        "have",
+                        "will",
+                        "they",
+                        "their",
+                        "what",
+                        "when",
+                        "where",
+                        "which",
+                        "about",
+                        "many",
+                        "world",
+                    )
+                ]
             passage_lower = passage.text.lower()
-            mentions_core_topic = any(kw in passage_lower for kw in claim_keywords)
+            mentions_core_topic = not topic_terms or any(kw in passage_lower for kw in topic_terms)
             if relationship in (EvidenceRelationship.CONTRADICTS, EvidenceRelationship.PARTIALLY_CONTRADICTS) and not mentions_core_topic:
                 relationship = EvidenceRelationship.NEUTRAL
 
             entailment_prob = stance.entailment_prob
             contradiction_prob = stance.contradiction_prob
 
-            # Detect explicit refutation / debunking language in passage
+            # Only flip weak/ambiguous support on explicit refutation phrases; preserve high-confidence entailment
             refutation_pattern = re.compile(
                 r"\b(?:is|are|was|were)\s+(?:completely\s+|entirely\s+|demonstrably\s+|categorically\s+|a\s+widespread\s+)?(?:false|untrue|incorrect|debunked|fabricated|myth)\b|\b(?:conclusively\s+)?(?:disproven|refuted|debunked)\b|\brefuted and denied\b",
                 re.IGNORECASE,
             )
             if (
                 relationship in (EvidenceRelationship.SUPPORTS, EvidenceRelationship.PARTIALLY_SUPPORTS)
+                and entailment_prob < 0.80
                 and refutation_pattern.search(passage_lower)
             ):
                 relationship = EvidenceRelationship.CONTRADICTS
@@ -256,7 +280,9 @@ class EvidenceAssessmentEngine:
             contradicting_evidence=contradicting,
             context_evidence=context,
             coverage_score=round(coverage, 4),
-            temporal_validity=all(e.temporal_validity_status == "VALID" for e in updated_evidence),
+            temporal_validity=all(
+                e.temporal_validity_status != "TEMPORAL_DISCREPANCY" for e in updated_evidence
+            ),
             unresolved_conflict=len(conflicts) > 0,
         )
 

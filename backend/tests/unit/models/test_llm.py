@@ -56,6 +56,31 @@ def test_get_llm_client_fallback_to_mock_when_no_keys() -> None:
     assert isinstance(client, MockLLMClient)
 
 
+def test_get_llm_client_refuses_mock_in_production() -> None:
+    settings = Settings(
+        environment="production",
+        GEMINI_API_KEY=SecretStr(""),
+        OPENAI_API_KEY=SecretStr(""),
+        ANTHROPIC_API_KEY=SecretStr(""),
+    )
+    with pytest.raises(ProviderError):
+        get_llm_client(settings)
+
+
+def test_get_llm_client_rejects_unimplemented_provider() -> None:
+    """Verify Settings uses a valid Gemini default model and raises on unimplemented llm_provider."""
+    default_cfg = Settings()
+    assert default_cfg.llm_model_name == "gemini-2.5-flash"
+
+    bad_provider = Settings(
+        llm_provider="openai",
+        GEMINI_API_KEY=SecretStr(""),
+        OPENAI_API_KEY=SecretStr("sk-test"),
+    )
+    with pytest.raises(ProviderError):
+        get_llm_client(bad_provider)
+
+
 @pytest.mark.asyncio
 async def test_gemini_client_generate_text_mocked() -> None:
     client = GeminiLLMClient(api_key="fake_key", model_name="gemini-2.0-flash")

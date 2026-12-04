@@ -42,9 +42,6 @@ class SearchProviderManager:
                 self.providers.append(BraveSearchProvider())
             # Always register DuckDuckGo as resilient live web fallback
             self.providers.append(DuckDuckGoSearchProvider())
-            # In non-production with no keys, MockSearchProvider can also be present
-            if settings.environment != "production" and not any(isinstance(p, (TavilySearchProvider, BraveSearchProvider)) for p in self.providers):
-                self.providers.append(MockSearchProvider())
 
     async def search(
         self,
@@ -54,9 +51,17 @@ class SearchProviderManager:
     ) -> SearchResponse:
         """Execute search with caching and automatic fallback to secondary providers."""
         primary_name = self.providers[0].provider_name if self.providers else "mock"
+        domain_key = (
+            ",".join(sorted(d.strip().lower() for d in domain_filter if d.strip()))
+            if domain_filter
+            else ""
+        )
+        scoped_query = f"{query.strip()}|domains={domain_key}" if domain_key else query
 
         # Check Cache
-        cached_results = await self.cache_manager.get_cached_search_results(query, primary_name)
+        cached_results = await self.cache_manager.get_cached_search_results(
+            scoped_query, primary_name
+        )
         if cached_results is not None:
             logger.info("Search query served from cache", query=query, results_count=len(cached_results))
             return SearchResponse(
@@ -76,12 +81,12 @@ class SearchProviderManager:
                     provider.search(
                         query, max_results=max_results, domain_filter=domain_filter
                     ),
-                    timeout=5.0,
+                    timeout=10.0,
                 )
-                # Store in Cache
+                # Store under the manager primary namespace so fallback hits populate subsequent lookups
                 if response.results:
                     await self.cache_manager.set_cached_search_results(
-                        query, provider.provider_name, response.results
+                        scoped_query, primary_name, response.results
                     )
                 return response
             except (ProviderRateLimitError, ProviderError, TimeoutError) as e:
@@ -94,18 +99,20 @@ class SearchProviderManager:
 
         # If all registered providers failed:
         current_settings = get_settings()
-        if current_settings.environment == "production":
-            logger.error("All configured search providers failed in production. Refusing mock fallback.")
-            raise ProviderError(
-                "search_manager",
-                "All configured search providers failed. Real evidence could not be retrieved.",
-                status_code=502,
-            )
+        if current_settings.environment == "testing" or current_settings.allow_mock_fallback:
+            logger.warning("All configured search providers failed. Using opt-in mock fallback.")
+            mock = MockSearchProvider()
+            return await mock.search(query, max_results=max_results, domain_filter=domain_filter)
 
-        # In development/test mode, use MockSearchProvider as safety net
-        logger.warning("All configured search providers failed. Using emergency mock response.")
-        mock = MockSearchProvider()
-        return await mock.search(query, max_results=max_results, domain_filter=domain_filter)
+        logger.error(
+            "All configured search providers failed; refusing silent mock fallback.",
+            environment=current_settings.environment,
+        )
+        raise ProviderError(
+            "search_manager",
+            "All configured search providers failed. Real evidence could not be retrieved.",
+            status_code=502,
+        )
 
     async def search_parallel(
         self,
@@ -113,37 +120,38 @@ class SearchProviderManager:
         max_results_per_query: int = 5,
         timeout_seconds: float = 8.0,
     ) -> list[SearchResultItem]:
-        """Execute multiple search queries concurrently with timeout protection.
-
-        Args:
-            queries: List of search query strings.
-            max_results_per_query: Max results per query.
-            timeout_seconds: Hard timeout for all queries combined.
-
-        Returns:
-            list[SearchResultItem]: Aggregated and deduplicated search results across all queries.
-        """
+        """Execute multiple search queries concurrently with partial-result timeout protection."""
         if not queries:
             return []
 
         tasks = [
-            self.search(query=q, max_results=max_results_per_query)
+            asyncio.create_task(self.search(query=q, max_results=max_results_per_query))
             for q in queries
         ]
 
-        try:
-            responses = await asyncio.wait_for(
-                asyncio.gather(*tasks, return_exceptions=True),
-                timeout=timeout_seconds,
+        done, pending = await asyncio.wait(tasks, timeout=timeout_seconds)
+        if pending:
+            logger.warning(
+                "Parallel search queries partially timed out",
+                timeout_seconds=timeout_seconds,
+                completed=len(done),
+                timed_out=len(pending),
             )
-        except TimeoutError:
-            logger.warning("Parallel search queries timed out", timeout_seconds=timeout_seconds)
-            responses = []
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
 
         all_results: list[SearchResultItem] = []
         seen_urls: set[str] = set()
 
-        for res in responses:
+        for task in tasks:
+            if task not in done or task.cancelled():
+                continue
+            exc = task.exception()
+            if exc is not None:
+                logger.warning("Parallel search task failed", error=str(exc))
+                continue
+            res = task.result()
             if isinstance(res, SearchResponse):
                 for item in res.results:
                     if item.url not in seen_urls:

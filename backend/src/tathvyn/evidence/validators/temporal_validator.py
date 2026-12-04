@@ -39,9 +39,6 @@ def validate_temporal_alignment(
     c_years = [i["year"] for i in c_intervals if "year" in i]
     e_years = [i["year"] for i in e_intervals if "year" in i]
 
-    if evidence_published_year and evidence_published_year not in e_years:
-        e_years.append(evidence_published_year)
-
     # If claim doesn't specify a specific year or time period, temporal check passes
     if not c_years:
         return TemporalValidationResult(
@@ -51,9 +48,9 @@ def validate_temporal_alignment(
             evidence_years=e_years,
         )
 
-    # If claim has specific years and evidence mentions years: check intersection or proximity (+- 1 year)
+    # Match claim event years strictly against explicit years in evidence text
     if e_years:
-        has_overlap = any(any(abs(cy - ey) <= 1 for ey in e_years) for cy in c_years)
+        has_overlap = any(cy in e_years for cy in c_years)
         status = "VALID" if has_overlap else "TEMPORAL_DISCREPANCY"
         return TemporalValidationResult(
             is_temporally_valid=has_overlap,
@@ -62,7 +59,15 @@ def validate_temporal_alignment(
             evidence_years=e_years,
         )
 
-    # If evidence has no years mentioned, assume valid if not explicitly contradicted
+    # When passage has no inline years, a document published strictly before the claimed event year cannot corroborate it
+    if evidence_published_year is not None and evidence_published_year < min(c_years):
+        return TemporalValidationResult(
+            is_temporally_valid=False,
+            status="TEMPORAL_DISCREPANCY",
+            claim_years=c_years,
+            evidence_years=[evidence_published_year],
+        )
+
     return TemporalValidationResult(
         is_temporally_valid=True,
         status="NO_EVIDENCE_TIMESTAMP",

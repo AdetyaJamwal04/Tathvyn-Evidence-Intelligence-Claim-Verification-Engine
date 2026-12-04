@@ -28,3 +28,13 @@ def test_declarative_claim_preservation() -> None:
     result = normalize_claim_text(raw)
     assert result.normalized_text == "India GDP grew 8.2% in FY24."
     assert result.was_framed_as_question is False
+
+
+def test_question_auxiliary_verbs_preserved() -> None:
+    """Verify leading auxiliary verbs (Was/Did) are not stripped into ungrammatical fragments."""
+    res_was = normalize_claim_text("Was Albert Einstein born in Ulm?")
+    assert res_was.normalized_text == "Was Albert Einstein born in Ulm."
+    assert res_was.was_framed_as_question is True
+
+    res_did = normalize_claim_text("Did NASA cancel Artemis 3?")
+    assert res_did.normalized_text == "Did NASA cancel Artemis 3."

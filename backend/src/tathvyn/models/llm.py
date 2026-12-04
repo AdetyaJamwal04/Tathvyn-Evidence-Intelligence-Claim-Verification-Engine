@@ -52,7 +52,7 @@ class GeminiLLMClient(BaseLLMClient):
     def __init__(
         self,
         api_key: str,
-        model_name: str = "gemini-3.8-flash",
+        model_name: str = "gemini-2.5-flash",
     ) -> None:
         self.api_key = api_key
         self.model_name = model_name
@@ -173,17 +173,27 @@ class MockLLMClient(BaseLLMClient):
 def get_llm_client(settings: Settings | None = None) -> BaseLLMClient:
     """Factory creating appropriate LLM client based on application configuration."""
     cfg = settings or get_settings()
-
-    gemini_key = cfg.gemini_api_key.get_secret_value()
-
-    if (cfg.llm_provider == "gemini" or not cfg.llm_provider) and gemini_key:
-        return GeminiLLMClient(
-            api_key=gemini_key,
-            model_name=cfg.llm_model_name if "gemini" in cfg.llm_model_name else "gemini-3.8-flash",
+    provider = (cfg.llm_provider or "gemini").strip().lower()
+    if provider not in ("gemini", "mock"):
+        raise ProviderError(
+            "llm",
+            f"Unsupported or unimplemented LLM provider '{cfg.llm_provider}'. Configure 'gemini' or 'mock'.",
+            status_code=501,
         )
 
-    if gemini_key:
-        return GeminiLLMClient(api_key=gemini_key, model_name="gemini-3.8-flash")
+    gemini_key = cfg.gemini_api_key.get_secret_value()
+    if provider == "gemini" and gemini_key:
+        return GeminiLLMClient(
+            api_key=gemini_key,
+            model_name=cfg.llm_model_name if "gemini" in cfg.llm_model_name else "gemini-2.5-flash",
+        )
+
+    if cfg.environment == "production":
+        raise ProviderError(
+            "llm",
+            "Refusing MockLLMClient fallback in production without a configured hosted LLM API key.",
+            status_code=503,
+        )
 
     logger.debug("no_hosted_llm_key_found_using_mock_client")
     return MockLLMClient()

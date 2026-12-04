@@ -31,7 +31,7 @@ class BenchmarkReporter:
             str: GitHub-flavored Markdown formatted report.
         """
         lines: list[str] = [
-            f"# VeriFact Evaluation Report — {benchmark_name}",
+            f"# Tathvyn Evaluation Report — {benchmark_name}",
             "",
             "## 1. Executive Summary & Quality Gates",
             "",

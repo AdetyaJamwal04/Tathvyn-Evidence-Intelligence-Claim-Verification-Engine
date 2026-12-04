@@ -44,3 +44,27 @@ def test_empty_string_handling() -> None:
     """Verify empty string returns fallback without crashing."""
     result = detect_language("")
     assert result.is_supported is True
+
+
+def test_language_gate_threshold_is_0_85(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify enforce_language_gate uses documented >= 0.85 confidence threshold."""
+    import tathvyn.claims.language as lang_mod
+
+    monkeypatch.setattr(
+        lang_mod,
+        "detect_language",
+        lambda _t: lang_mod.LanguageDetectionResult(
+            language_code="es", confidence=0.82, is_supported=False
+        ),
+    )
+    assert enforce_language_gate("ambiguous text") == "en"
+
+    monkeypatch.setattr(
+        lang_mod,
+        "detect_language",
+        lambda _t: lang_mod.LanguageDetectionResult(
+            language_code="es", confidence=0.86, is_supported=False
+        ),
+    )
+    with pytest.raises(UnsupportedLanguageError):
+        enforce_language_gate("claro texto")

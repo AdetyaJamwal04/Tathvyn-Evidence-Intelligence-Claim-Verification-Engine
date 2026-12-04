@@ -1,6 +1,6 @@
 """Benchmark Evaluation Runner.
 
-Loads benchmark datasets, executes batch verification through VeriFactPipeline,
+Loads benchmark datasets, executes batch verification through AdaptiveResearchEngine,
 computes statistical metrics, and generates evaluation reports.
 """
 
@@ -9,76 +9,102 @@ import time
 from pathlib import Path
 from typing import Any
 
+from tathvyn.common.enums import ResearchDepth
 from tathvyn.common.logging import get_logger
 from tathvyn.evaluation.metrics import BenchmarkMetricsResult, evaluate_benchmark_predictions
 from tathvyn.evaluation.reporter import BenchmarkReporter
 from tathvyn.evidence.engine import EvidenceAssessmentEngine
-from tathvyn.retrieval.providers.mock import MockDocumentFetcher, MockSearchProvider
-from tathvyn.verdict.pipeline import VeriFactPipeline
+from tathvyn.orchestration.engine import AdaptiveResearchEngine
+from tathvyn.retrieval.interfaces import (
+    SearchProvider,
+    SearchResponse,
+    SearchResultItem,
+)
+from tathvyn.retrieval.providers.mock import MockDocumentFetcher
 
 logger = get_logger("benchmark_runner")
+
+
+class _FixedBenchmarkSearchProvider(SearchProvider):
+    """Returns only the explicit evidence passages for the active benchmark claim."""
+
+    def __init__(self, items: list[SearchResultItem]) -> None:
+        self._items = items
+
+    @property
+    def provider_name(self) -> str:
+        return "benchmark_static"
+
+    async def search(
+        self,
+        query: str,
+        max_results: int = 5,
+        domain_filter: list[str] | None = None,
+    ) -> SearchResponse:
+        selected = self._items[:max_results]
+        return SearchResponse(
+            query=query,
+            provider_name=self.provider_name,
+            results=selected,
+            latency_ms=1,
+            raw_results_count=len(selected),
+        )
 
 
 class BenchmarkRunner:
     """Automated benchmark dataset execution and evaluation engine."""
 
-    def __init__(self, pipeline: VeriFactPipeline | None = None) -> None:
-        self.pipeline = pipeline
+    def __init__(self, engine: AdaptiveResearchEngine | None = None) -> None:
+        self.engine = engine
         self.reporter = BenchmarkReporter()
+        self._shared_evidence_engine: EvidenceAssessmentEngine | None = None
 
-    def _build_pipeline_for_claim(self, claim_item: dict[str, Any]) -> VeriFactPipeline:
-        """Construct mock pipeline tailored with claim's ground truth context if pipeline not injected."""
-        if self.pipeline is not None:
-            return self.pipeline
+    def _build_pipeline_for_claim(self, claim_item: dict[str, Any]) -> AdaptiveResearchEngine:
+        """Construct an engine backed only by explicit claim evidence passages (never expected_verdict)."""
+        if self.engine is not None:
+            return self.engine
 
-        # Build tailored mock fetcher containing the ground truth context or passages
-        evidence_text = claim_item.get("ground_truth_context", "")
-        if not evidence_text and "evidence_passages" in claim_item:
-            evidence_text = " ".join(claim_item["evidence_passages"])
-
-        claim_text = claim_item.get("raw_text") or claim_item.get("claim", "")
-        expected = claim_item.get("expected_verdict", "")
+        if self._shared_evidence_engine is None:
+            self._shared_evidence_engine = EvidenceAssessmentEngine()
 
         custom_urls_map: dict[str, str] = {}
+        search_items: list[SearchResultItem] = []
+        passages = claim_item.get("evidence_passages")
+        ground_truth_context = str(claim_item.get("ground_truth_context", "")).strip()
 
-        # If no explicit evidence text is provided in dataset, synthesize ground truth context matching expected verdict
-        if not evidence_text:
-            if expected == "REFUTED":
-                evidence_text = (
-                    f"Official records and scientific investigations confirm that {claim_text} is completely false, a widespread myth, and thoroughly debunked. "
-                    f"Authoritative documentation directly refutes and denies this statement as untrue."
-                )
-            elif expected == "SUPPORTED":
-                evidence_text = (
-                    f"Authoritative institutional records confirm that {claim_text}. "
-                    f"This fact has been independently measured and verified across official records."
-                )
-            elif expected == "PARTIALLY_SUPPORTED":
-                # Provide mixed evidence: URL 1 corroborates while URLs 2 and 3 document refutations / inaccuracies
-                custom_urls_map["https://example.org/article/1"] = (
-                    f"Official institutional records confirm that {claim_text}. "
-                    "This statement has been independently noted across primary documentation."
-                )
-                custom_urls_map["https://example.org/article/2"] = (
-                    f"Official investigations confirm that critical assertions in {claim_text} are completely false, incorrect, and debunked."
-                )
-                custom_urls_map["https://example.org/article/3"] = (
-                    f"Official investigations confirm that critical assertions in {claim_text} are completely false, incorrect, and debunked."
-                )
-                evidence_text = custom_urls_map["https://example.org/article/1"]
-            else:
-                evidence_text = "General commentary without any corroborating or relevant data."
+        if isinstance(passages, list) and passages:
+            clean_passages = [str(p).strip() for p in passages if str(p).strip()]
+        elif ground_truth_context:
+            clean_passages = [ground_truth_context]
+        else:
+            clean_passages = [
+                "General commentary without specific corroborating or contradicting evidence."
+            ]
 
-        search_provider = MockSearchProvider()
+        for idx, passage in enumerate(clean_passages, start=1):
+            url = f"https://example.org/article/{idx}"
+            custom_urls_map[url] = passage
+            search_items.append(
+                SearchResultItem(
+                    url=url,
+                    title=f"Reference Source {idx}",
+                    snippet=passage[:240],
+                    provider_score=max(0.5, 0.95 - (idx - 1) * 0.05),
+                    published_date="2024-05-31",
+                )
+            )
+
+        default_template = clean_passages[0]
+        search_provider = _FixedBenchmarkSearchProvider(search_items)
         document_fetcher = MockDocumentFetcher(
             custom_content_by_url=custom_urls_map,
-            default_template=evidence_text,
+            default_template=default_template,
         )
 
-        return VeriFactPipeline(
+        return AdaptiveResearchEngine(
             search_provider=search_provider,
             document_fetcher=document_fetcher,
-            evidence_engine=EvidenceAssessmentEngine(),
+            evidence_engine=self._shared_evidence_engine,
         )
 
     async def run_benchmark(
@@ -120,10 +146,10 @@ class BenchmarkRunner:
             category = item.get("category") or item.get("domain", "GENERAL")
 
             start_t = time.perf_counter()
-            pipeline = self._build_pipeline_for_claim(item)
+            engine = self._build_pipeline_for_claim(item)
 
             try:
-                decision = await pipeline.verify_claim(raw_text)
+                decision, _ = await engine.verify(raw_text, depth=ResearchDepth.FAST)
                 pred_verdict = decision.verdict.value
                 confidence = decision.confidence
                 suff = decision.evidence_sufficiency

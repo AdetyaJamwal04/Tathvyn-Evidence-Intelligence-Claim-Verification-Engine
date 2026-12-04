@@ -65,6 +65,7 @@ async def test_nonexistent_job_returns_404() -> None:
 async def test_worker_run_loop_and_dequeue() -> None:
     import asyncio
 
+    from tathvyn.common.enums import ResearchDepth
     from tathvyn.workers.queue import JobQueueManager
     from tathvyn.workers.worker import ResearchWorker
 
@@ -72,7 +73,7 @@ async def test_worker_run_loop_and_dequeue() -> None:
     worker = ResearchWorker(queue_manager=queue_manager)
 
     # Test enqueue and dequeue
-    job_resp = await queue_manager.enqueue_job(claim="Test loop claim", depth="FAST")
+    job_resp = await queue_manager.enqueue_job(claim="Test loop claim", depth=ResearchDepth.FAST)
     assert job_resp.job_id is not None
 
     dequeued_id = await queue_manager.dequeue_job(timeout=0.1)
@@ -87,3 +88,117 @@ async def test_worker_run_loop_and_dequeue() -> None:
     with contextlib.suppress(asyncio.CancelledError):
         await loop_task
     assert worker._running is False
+
+
+@pytest.mark.asyncio
+async def test_concurrent_try_claim_job_allows_only_one_worker() -> None:
+    """Verify atomic job claim ensures duplicate workers cannot run the same job twice."""
+    import asyncio
+    from uuid import UUID
+
+    from tathvyn.common.enums import InternalVerdict, PublicVerdict, ResearchDepth
+    from tathvyn.common.models.verdict import VerdictDecision
+    from tathvyn.workers.queue import JobQueueManager
+    from tathvyn.workers.worker import ResearchWorker
+
+    queue_manager = JobQueueManager(use_redis=False)
+    job = await queue_manager.enqueue_job(claim="Claim for atomic lock", depth=ResearchDepth.FAST)
+
+    claims = await asyncio.gather(
+        queue_manager.try_claim_job(job.job_id),
+        queue_manager.try_claim_job(job.job_id),
+    )
+    assert sorted(claims) == [False, True]
+
+    # Reset via second job to verify ResearchWorker.process_job executes verify() only once
+    job2 = await queue_manager.enqueue_job(claim="Second atomic claim", depth=ResearchDepth.FAST)
+
+    class SpyEngine:
+        def __init__(self) -> None:
+            self.runs = 0
+
+        async def verify(
+            self,
+            claim_text: str,
+            depth: ResearchDepth = ResearchDepth.STANDARD,
+            request_id: UUID | None = None,
+        ) -> tuple[VerdictDecision, object]:
+            self.runs += 1
+            await asyncio.sleep(0.05)
+            return (
+                VerdictDecision(
+                    verdict=InternalVerdict.SUPPORTED,
+                    public_label=PublicVerdict.LIKELY_TRUE,
+                    confidence=0.9,
+                    evidence_sufficiency=0.9,
+                    stop_reason="OK",
+                    summary_text="ok",
+                    citations=[],
+                ),
+                object(),
+            )
+
+    spy = SpyEngine()
+    worker1 = ResearchWorker(queue_manager=queue_manager, research_engine=spy)  # type: ignore[arg-type]
+    worker2 = ResearchWorker(queue_manager=queue_manager, research_engine=spy)  # type: ignore[arg-type]
+    await asyncio.gather(worker1.process_job(job2.job_id), worker2.process_job(job2.job_id))
+    assert spy.runs == 1
+
+
+@pytest.mark.asyncio
+async def test_dispatch_skips_background_task_in_external_worker_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify worker_mode='external' enqueues job without running inline BackgroundTasks."""
+    from tathvyn.common.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "worker_mode", "external")
+
+    class SpyEngine:
+        def __init__(self) -> None:
+            self.called = False
+
+        async def verify(self, *args: object, **kwargs: object) -> tuple[object, object]:
+            self.called = True
+            raise AssertionError("Inline worker should not run in external worker_mode")
+
+    app = create_app()
+    spy = SpyEngine()
+    app.state.research_engine = spy
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.post(
+            "/api/v1/research",
+            json={"claim": "External worker queued claim test.", "depth": "DEEP"},
+        )
+    assert resp.status_code == 202
+    assert spy.called is False
+
+
+@pytest.mark.asyncio
+async def test_enqueue_job_skips_in_memory_queue_when_redis_succeeds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify enqueue_job does not leak UUIDs into _in_memory_queue when Redis persists the job."""
+    import tathvyn.workers.queue as queue_mod
+
+    class FakeRedis:
+        def __init__(self) -> None:
+            self.items: dict[str, str] = {}
+            self.pushed: list[str] = []
+
+        async def set(self, key: str, value: str, ex: int | None = None) -> bool:
+            self.items[key] = value
+            return True
+
+        async def lpush(self, key: str, value: str) -> int:
+            self.pushed.append(value)
+            return len(self.pushed)
+
+    fake = FakeRedis()
+    monkeypatch.setattr(queue_mod, "get_redis_client", lambda: fake)
+    qm = queue_mod.JobQueueManager(use_redis=True)
+    await qm.enqueue_job(claim="Redis-persisted job should not duplicate locally.")
+    assert len(fake.pushed) == 1
+    assert qm._in_memory_queue.qsize() == 0

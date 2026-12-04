@@ -1,4 +1,4 @@
-"""Public REST API Package for VeriFact."""
+"""Public REST API Package for Tathvyn."""
 
 from tathvyn.api.app import create_app
 

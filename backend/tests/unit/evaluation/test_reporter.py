@@ -47,7 +47,7 @@ def test_markdown_and_json_report_generation(tmp_path: Path) -> None:
     reporter = BenchmarkReporter()
     md = reporter.format_markdown_report(metrics, claim_results)
 
-    assert "# VeriFact Evaluation Report" in md
+    assert "# Tathvyn Evaluation Report" in md
     assert "Macro-F1" in md
     assert "Confusion Matrix" in md
     assert "SCIENCE" in md

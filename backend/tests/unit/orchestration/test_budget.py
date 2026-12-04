@@ -42,3 +42,16 @@ def test_hard_limit_exception() -> None:
     with pytest.raises(BudgetExhaustedError) as exc_info:
         tracker.enforce_limits()
     assert exc_info.value.details["resource_type"] == BudgetUnit.SEARCH_QUERIES.value
+
+
+def test_enforce_limits_raises_on_token_overrun() -> None:
+    """Verify enforce_limits enforces hard token limit."""
+    custom = BudgetLimits(
+        max_queries=10, max_iterations=2, max_tokens=100, max_latency_seconds=10.0
+    )
+    tracker = BudgetTracker(custom_limits=custom)
+    tracker.record_tokens(200)
+
+    with pytest.raises(BudgetExhaustedError) as exc_info:
+        tracker.enforce_limits()
+    assert exc_info.value.details["resource_type"] == BudgetUnit.TOKENS.value

@@ -1,7 +1,7 @@
 """Deterministic Passage Segmenter with Overlap and Character Offset Tracking.
 
-Segments long documents into 250-400 token passages with 50-token overlapping
-windows, preserving exact character spans and SHA256 hashes.
+Segments long documents into 120-token passages with 30-token overlapping
+windows by default, preserving exact character spans and SHA256 hashes.
 """
 
 import hashlib
@@ -29,7 +29,7 @@ def segment_document_text(
         list[Passage]: List of segmented Passage domain objects.
     """
     cleaned_text = text.strip()
-    if not cleaned_text:
+    if len(cleaned_text) < 10:
         return []
 
     # Find words with their exact character start and end spans
@@ -72,6 +72,10 @@ def segment_document_text(
         char_start = word_matches[start_idx].start()
         char_end = word_matches[end_idx - 1].end()
         passage_text = cleaned_text[char_start:char_end].strip()
+        if len(passage_text) < 10:
+            if end_idx >= total_words:
+                break
+            continue
 
         # Skip noisy table rows or pure navigation boilerplate
         pipe_count = passage_text.count("|")

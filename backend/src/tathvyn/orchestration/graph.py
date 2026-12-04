@@ -6,10 +6,12 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncGenerator
+from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
 from tathvyn.claims.pipeline import ClaimIntelligencePipeline
+from tathvyn.common.config import get_settings
 from tathvyn.common.enums import (
     AtomicClaimVerdict,
     ClaimVerifiability,
@@ -19,6 +21,7 @@ from tathvyn.common.enums import (
     ResearchLoopDecision,
     ResearchStateStatus,
 )
+from tathvyn.common.exceptions import BudgetExhaustedError
 from tathvyn.common.logging import get_logger
 from tathvyn.common.models.claim import AtomicClaim
 from tathvyn.common.models.evidence import Evidence, EvidenceState
@@ -28,10 +31,10 @@ from tathvyn.common.models.source import Document, Passage
 from tathvyn.common.models.verdict import Citation, VerdictDecision
 from tathvyn.evidence.engine import EvidenceAssessmentEngine
 from tathvyn.orchestration.budget import BudgetTracker
-from tathvyn.orchestration.controller import AdaptiveLoopController
+from tathvyn.orchestration.controller import AdaptiveLoopController, LoopDecisionResult
 from tathvyn.orchestration.formulator import QueryFormulator
-from tathvyn.retrieval.fetcher import DocumentFetcher, HTTPDocumentFetcher
-from tathvyn.retrieval.interfaces import SearchProvider
+from tathvyn.retrieval.fetcher import HTTPDocumentFetcher
+from tathvyn.retrieval.interfaces import DocumentFetcher, SearchProvider, SearchResultItem
 from tathvyn.retrieval.providers.manager import SearchProviderManager
 from tathvyn.retrieval.segmenter import segment_document_text
 from tathvyn.verdict.aggregator import ParentVerdictAggregator
@@ -41,6 +44,16 @@ from tathvyn.verdict.explainer import GroundedExplanationBuilder
 from tathvyn.verdict.sufficiency import calculate_evidence_sufficiency
 
 logger = get_logger("research_graph")
+
+
+def _parse_published_at(raw_date: str | None) -> datetime | None:
+    """Parse an ISO/date string into a datetime object when possible."""
+    if not raw_date:
+        return None
+    try:
+        return datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
+    except ValueError:
+        return None
 
 
 class ResearchGraphRunner:
@@ -62,9 +75,14 @@ class ResearchGraphRunner:
         explainer: GroundedExplanationBuilder | None = None,
     ) -> None:
         self.claims_pipeline = claims_pipeline or ClaimIntelligencePipeline()
-        self.search_manager = search_manager or (
-            search_provider if isinstance(search_provider, SearchProviderManager) else SearchProviderManager()
-        )
+        if search_manager is not None:
+            self.search_manager = search_manager
+        elif isinstance(search_provider, SearchProviderManager):
+            self.search_manager = search_provider
+        elif search_provider is not None:
+            self.search_manager = SearchProviderManager(primary_provider=search_provider)
+        else:
+            self.search_manager = SearchProviderManager()
         self.search_provider = search_provider or self.search_manager
         self.fetcher = fetcher or document_fetcher or HTTPDocumentFetcher()
         self.evidence_engine = evidence_engine or EvidenceAssessmentEngine()
@@ -77,7 +95,7 @@ class ResearchGraphRunner:
 
     async def _fetch_single_doc(
         self,
-        item,
+        item: SearchResultItem,
         semaphore: asyncio.Semaphore,
     ) -> tuple[Document, list[Passage]] | None:
         """Fetch and segment a single URL under concurrency limits with title grounding and snippet fallback."""
@@ -95,6 +113,7 @@ class ResearchGraphRunner:
                     content_hash=fetched.content_hash,
                     title=doc_title,
                     author=fetched.author,
+                    published_at=_parse_published_at(fetched.published_at),
                 )
                 # Ground passages with article title for semantic coherence
                 doc_text = fetched.main_text
@@ -203,15 +222,23 @@ class ResearchGraphRunner:
         # Track documents and passages across iterations
         docs_by_id: dict[UUID, Document] = {}
         passages_by_id: dict[UUID, Passage] = {}
-        all_evidence: list[Evidence] = []
-        all_clusters: list[ProvenanceGroup] = []
         executed_queries: list[str] = []
         latest_evidence_states: dict[UUID, EvidenceState] = {}
+        latest_clusters_by_claim: dict[UUID, list[ProvenanceGroup]] = {}
+        current_conflicts: list[Any] = []
         atomic_claims_by_id = {ac.atomic_claim_id: ac for ac in atomic_claims}
         seen_urls: set[str] = set()
+        last_loop_decision: LoopDecisionResult | None = None
+        max_claim_queries = min(budget.limits.max_queries, get_settings().max_search_queries_per_claim)
 
         # 2. Iterative Adaptive Loop
         while True:
+            try:
+                budget.enforce_limits()
+            except BudgetExhaustedError as exc:
+                logger.warning("Research budget hard limit reached, stopping loop", error=str(exc))
+                break
+
             budget.record_iteration()
             iteration = budget.iterations_completed
             state.current_iteration = iteration
@@ -219,7 +246,14 @@ class ResearchGraphRunner:
             # Formulate queries
             if iteration == 1:
                 queries_to_run = self.formulator.formulate_initial_queries(
-                    atomic_claims, max_queries=budget.limits.max_queries
+                    atomic_claims, max_queries=max_claim_queries
+                )
+            elif last_loop_decision and last_loop_decision.decision == ResearchLoopDecision.RESOLVE_CONFLICT:
+                queries_to_run = self.formulator.formulate_conflict_resolution_queries(
+                    conflicts=current_conflicts,
+                    atomic_claims_by_id=atomic_claims_by_id,
+                    past_queries=executed_queries,
+                    max_queries=2,
                 )
             else:
                 unresolved = [
@@ -239,7 +273,7 @@ class ResearchGraphRunner:
             # Filter valid queries within budget
             valid_queries = []
             for _ac_id, q_str in queries_to_run:
-                if budget.can_consume_queries(1):
+                if budget.can_consume_queries(1) and budget.queries_consumed < max_claim_queries:
                     executed_queries.append(q_str)
                     budget.record_query(1)
                     valid_queries.append(q_str)
@@ -276,11 +310,14 @@ class ResearchGraphRunner:
             ]
             fetch_results = await asyncio.gather(*fetch_tasks, return_exceptions=True)
 
+            new_tokens = 0
             for fetch_res in fetch_results:
                 if isinstance(fetch_res, tuple) and fetch_res is not None:
                     doc, passages = fetch_res
                     docs_by_id[doc.document_id] = doc
                     for p in passages:
+                        if p.passage_id not in passages_by_id:
+                            new_tokens += p.token_count
                         passages_by_id[p.passage_id] = p
 
             yield {
@@ -294,6 +331,7 @@ class ResearchGraphRunner:
 
             # C. Concurrent Assessment Node: Evaluate all atomic claims concurrently
             all_passages = list(passages_by_id.values())
+            budget.record_tokens(new_tokens)
             eval_top_k = 5 if depth == ResearchDepth.FAST else (8 if depth == ResearchDepth.DEEP else 6)
             assessment_tasks = [
                 self.evidence_engine.evaluate_atomic_claim_evidence(
@@ -314,12 +352,13 @@ class ResearchGraphRunner:
                 if isinstance(eval_res, tuple) and len(eval_res) == 3:
                     ev_state, clusters, confs = eval_res
                     latest_evidence_states[ac.atomic_claim_id] = ev_state
+                    latest_clusters_by_claim[ac.atomic_claim_id] = clusters
                     current_conflicts.extend(confs)
-                    all_clusters.extend(clusters)
-                    all_evidence.extend(ev_state.supporting_evidence + ev_state.contradicting_evidence)
 
             state.unresolved_conflicts = current_conflicts
-            state.provenance_clusters = all_clusters
+            state.provenance_clusters = [
+                cl for cls in latest_clusters_by_claim.values() for cl in cls
+            ]
 
             # Controller Decision Node
             loop_decision = self.controller.evaluate_loop_state(
@@ -327,6 +366,7 @@ class ResearchGraphRunner:
                 conflicts=current_conflicts,
                 budget_tracker=budget,
             )
+            last_loop_decision = loop_decision
 
             logger.info(
                 "Orchestrator loop decision",
@@ -337,6 +377,12 @@ class ResearchGraphRunner:
 
             if loop_decision.decision == ResearchLoopDecision.TERMINATE:
                 break
+
+        all_evidence: list[Evidence] = [
+            ev
+            for st in latest_evidence_states.values()
+            for ev in (st.supporting_evidence + st.contradicting_evidence)
+        ]
 
         # 3. Synthesis Node: Compute final parent verdict
         state.status = ResearchStateStatus.VERDICT
@@ -367,10 +413,6 @@ class ResearchGraphRunner:
 
         # Dynamic raw confidence based on atomic evaluations
         raw_conf = sum(eval_confidences) / len(eval_confidences) if eval_confidences else 0.50
-        if agg_result.internal_verdict == InternalVerdict.PARTIALLY_SUPPORTED:
-            raw_conf = max(raw_conf, 0.88)
-        elif agg_result.internal_verdict == InternalVerdict.REFUTED:
-            raw_conf = max(raw_conf, 0.78)
 
         is_refuted = (agg_result.internal_verdict == InternalVerdict.REFUTED)
 
@@ -379,10 +421,13 @@ class ResearchGraphRunner:
             if all_evidence
             else 0.80
         )
+        has_temporal_discrepancy = any(
+            not st.temporal_validity for st in latest_evidence_states.values()
+        )
         calibrated_conf = self.calibrator.calibrate(
             raw_confidence=raw_conf,
             sufficiency_score=suff_result.sufficiency_score,
-            has_temporal_discrepancy=False,
+            has_temporal_discrepancy=has_temporal_discrepancy,
             has_unresolved_conflict=len(current_conflicts) > 0,
             is_negative_evidence_refuted=is_refuted,
             source_quality_score=avg_source_quality,

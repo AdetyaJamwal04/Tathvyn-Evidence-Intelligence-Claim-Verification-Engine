@@ -24,7 +24,7 @@ class GeminiSearchProvider(SearchProvider):
             api_key if api_key is not None else settings.gemini_api_key.get_secret_value()
         )
         self.api_key = raw_key.strip().strip("'\"").strip() if raw_key else ""
-        self.model_name = settings.llm_model_name or "gemini-3.8-flash"
+        self.model_name = settings.llm_model_name or "gemini-2.5-flash"
         self._client: Any = None
 
     @property
@@ -77,15 +77,30 @@ class GeminiSearchProvider(SearchProvider):
             if response.candidates:
                 candidate = response.candidates[0]
                 meta = getattr(candidate, "grounding_metadata", None)
+                chunk_snippets: dict[int, list[str]] = {}
+                supports = getattr(meta, "grounding_supports", None) if meta else None
+                if supports:
+                    for support in supports:
+                        seg = getattr(support, "segment", None)
+                        seg_text = (getattr(seg, "text", None) or "").strip()
+                        if not seg_text:
+                            continue
+                        for idx in getattr(support, "grounding_chunk_indices", None) or []:
+                            chunk_snippets.setdefault(idx, []).append(seg_text)
+
                 if meta and hasattr(meta, "grounding_chunks") and meta.grounding_chunks:
-                    for chunk in meta.grounding_chunks[:max_results]:
+                    fallback_snippet = (
+                        response.text[:300] if response.text else "Grounded search evidence."
+                    )
+                    for idx, chunk in enumerate(meta.grounding_chunks[:max_results]):
                         web = getattr(chunk, "web", None)
                         if web and hasattr(web, "uri") and web.uri:
+                            per_chunk = " ".join(dict.fromkeys(chunk_snippets.get(idx, []))).strip()
                             items.append(
                                 SearchResultItem(
                                     url=web.uri,
                                     title=getattr(web, "title", "Google Search Source"),
-                                    snippet=response.text[:300] if response.text else "Grounded search evidence.",
+                                    snippet=per_chunk[:400] if per_chunk else fallback_snippet,
                                     provider_score=0.95,
                                     published_date=None,
                                 )

@@ -1,7 +1,6 @@
-"""Canonical Enums and Taxonomies for VeriFact.
+"""Canonical Enums and Taxonomies for Tathvyn.
 
-This module is the programmatic single source of truth for all categorical taxonomies,
-strictly adhering to verifact_docs/00-canonical-enums.md.
+This module is the programmatic single source of truth for all categorical taxonomies.
 """
 
 from enum import StrEnum

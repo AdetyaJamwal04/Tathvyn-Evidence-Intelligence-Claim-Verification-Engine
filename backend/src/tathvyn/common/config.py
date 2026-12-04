@@ -5,17 +5,26 @@ with default fallbacks for local development and testing.
 """
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_BACKEND_DIR = Path(__file__).resolve().parents[3]
+_REPO_ROOT = Path(__file__).resolve().parents[4]
+_DEFAULT_ENV_FILES = (
+    str(_REPO_ROOT / ".env"),
+    str(_BACKEND_DIR / ".env"),
+    ".env",
+)
+
 
 class Settings(BaseSettings):
-    """Global configuration settings for VeriFact."""
+    """Global configuration settings for Tathvyn."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=_DEFAULT_ENV_FILES,
         env_file_encoding="utf-8",
         env_prefix="Tathvyn_",
         extra="ignore",
@@ -43,7 +52,7 @@ class Settings(BaseSettings):
         description="Redis connection URL for cache and streams",
     )
 
-    # Search Provider Keys (Read with or without Tathvyn_ prefix)
+    # Search Provider Keys
     tavily_api_key: SecretStr = Field(default=SecretStr(""), alias="TAVILY_API_KEY")
     brave_search_api_key: SecretStr = Field(default=SecretStr(""), alias="BRAVE_SEARCH_API_KEY")
 
@@ -52,7 +61,15 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr = Field(default=SecretStr(""), alias="ANTHROPIC_API_KEY")
     openai_api_key: SecretStr = Field(default=SecretStr(""), alias="OPENAI_API_KEY")
     llm_provider: str = Field(default="gemini", description="'gemini', 'openai', 'anthropic', or 'mock'")
-    llm_model_name: str = Field(default="gemini-3.8-flash", description="Model name for reasoning/synthesis")
+    llm_model_name: str = Field(default="gemini-2.5-flash", description="Model name for reasoning/synthesis")
+
+    # API Security, Mock Policy & Worker Execution Mode
+    api_key: SecretStr = Field(default=SecretStr(""), alias="TATHVYN_API_KEY")
+    allow_mock_fallback: bool = Field(
+        default=False,
+        description="Explicitly permit MockSearchProvider fallback if all live search providers fail.",
+    )
+    worker_mode: Literal["embedded", "external"] = "embedded"
 
     # Local ML Model Settings
     device: str = Field(default="cpu", description="'cpu', 'cuda', or 'directml'")

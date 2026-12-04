@@ -112,3 +112,9 @@ class BudgetTracker:
                 limit=float(self.limits.max_queries),
                 consumed=float(self.queries_consumed),
             )
+        if self.tokens_consumed > (self.limits.max_tokens * 1.5):
+            raise BudgetExhaustedError(
+                resource_type=BudgetUnit.TOKENS.value,
+                limit=float(self.limits.max_tokens),
+                consumed=float(self.tokens_consumed),
+            )

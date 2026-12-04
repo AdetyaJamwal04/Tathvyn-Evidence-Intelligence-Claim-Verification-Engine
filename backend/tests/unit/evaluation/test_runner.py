@@ -42,3 +42,20 @@ async def test_benchmark_runner_execution(tmp_path: Path) -> None:
     assert claim_results[0]["is_correct"] is True
     assert claim_results[1]["is_correct"] is True
     assert metrics.accuracy == 1.0
+
+
+@pytest.mark.asyncio
+async def test_runner_does_not_leak_expected_verdict_into_evidence() -> None:
+    """Verify _build_engine_for_claim does not synthesize verdict-leaking refutation prose from expected_verdict."""
+    runner = BenchmarkRunner()
+    claim_item = {
+        "claim_id": "leak_check",
+        "raw_text": "Mars has three moons.",
+        "expected_verdict": "REFUTED",
+    }
+    engine = runner._build_pipeline_for_claim(claim_item)
+    fetched = await engine.graph_runner.fetcher.fetch("https://example.org/article/1")
+    assert "thoroughly debunked" not in fetched.main_text
+    assert "completely false" not in fetched.main_text
+    search_resp = await engine.graph_runner.search_manager.search("Mars has three moons.")
+    assert all("confirming that" not in r.snippet for r in search_resp.results)

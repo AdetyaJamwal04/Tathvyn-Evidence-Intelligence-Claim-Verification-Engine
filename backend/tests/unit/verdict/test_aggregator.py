@@ -46,3 +46,21 @@ def test_mixed_compound_claim_partially_supported() -> None:
     assert res.internal_verdict == InternalVerdict.PARTIALLY_SUPPORTED
     assert res.public_label == PublicVerdict.PARTIALLY_TRUE
     assert res.framing_concerns is True
+
+
+def test_all_insufficient_with_docs_retrieved_remains_insufficient_evidence() -> None:
+    """Verify INSUFFICIENT atomic verdicts stay INSUFFICIENT_EVIDENCE even when docs were fetched."""
+    aggregator = ParentVerdictAggregator()
+    ac1 = AtomicClaim(claim_id=uuid4(), text="Private meeting 1", materiality=Materiality.CRITICAL)
+    ac2 = AtomicClaim(claim_id=uuid4(), text="Private meeting 2", materiality=Materiality.MATERIAL)
+
+    single_res = aggregator.aggregate_verdicts([(ac1, AtomicClaimVerdict.INSUFFICIENT)], docs_retrieved=5)
+    assert single_res.internal_verdict == InternalVerdict.INSUFFICIENT_EVIDENCE
+    assert single_res.public_label == PublicVerdict.UNVERIFIED
+
+    multi_res = aggregator.aggregate_verdicts(
+        [(ac1, AtomicClaimVerdict.INSUFFICIENT), (ac2, AtomicClaimVerdict.INSUFFICIENT)],
+        docs_retrieved=5,
+    )
+    assert multi_res.internal_verdict == InternalVerdict.INSUFFICIENT_EVIDENCE
+    assert multi_res.public_label == PublicVerdict.UNVERIFIED

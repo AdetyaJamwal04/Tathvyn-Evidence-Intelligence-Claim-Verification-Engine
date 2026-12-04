@@ -2,12 +2,37 @@
 
 import pytest
 
-from tathvyn.common.enums import InternalVerdict, PublicVerdict, ResearchDepth, ResearchStateStatus
+from tathvyn.common.enums import (
+    AtomicClaimVerdict,
+    EvidenceRelationship,
+    InternalVerdict,
+    PublicVerdict,
+    ResearchDepth,
+    ResearchStateStatus,
+)
+from tathvyn.common.models.evidence import EvidenceState
 from tathvyn.evidence.engine import EvidenceAssessmentEngine
+from tathvyn.models.interfaces import (
+    NLIModel,
+    RerankedPassageItem,
+    RerankerModel,
+    StanceScoreResult,
+)
 from tathvyn.models.mock import MockNLIModel, MockRerankerModel
 from tathvyn.orchestration.engine import AdaptiveResearchEngine
 from tathvyn.orchestration.graph import ResearchGraphRunner
+from tathvyn.retrieval.interfaces import (
+    DocumentFetcher,
+    FetchedContent,
+    SearchProvider,
+    SearchResponse,
+    SearchResultItem,
+)
 from tathvyn.retrieval.providers.mock import MockDocumentFetcher, MockSearchProvider
+from tathvyn.verdict.atomic_evaluator import (
+    AtomicClaimVerdictEvaluator,
+    AtomicVerdictEvaluation,
+)
 
 
 @pytest.mark.asyncio
@@ -63,3 +88,349 @@ async def test_adaptive_research_engine_verify() -> None:
     assert decision.verdict == InternalVerdict.SUPPORTED
     assert len(decision.citations) >= 1
     assert state.status == ResearchStateStatus.COMPLETED
+
+
+@pytest.mark.asyncio
+async def test_research_graph_uses_injected_search_provider() -> None:
+    """Verify ResearchGraphRunner delegates queries to an injected SearchProvider."""
+
+    class SpySearchProvider(SearchProvider):
+        def __init__(self) -> None:
+            self.called_queries: list[str] = []
+
+        @property
+        def provider_name(self) -> str:
+            return "spy_search"
+
+        async def search(
+            self,
+            query: str,
+            max_results: int = 5,
+            domain_filter: list[str] | None = None,
+        ) -> SearchResponse:
+            self.called_queries.append(query)
+            return SearchResponse(
+                query=query,
+                provider_name=self.provider_name,
+                results=[
+                    SearchResultItem(
+                        url="https://spy.example.org/mars-rover",
+                        title="Spy Source",
+                        snippet="NASA Perseverance rover landed on Mars in 2021.",
+                        provider_score=0.95,
+                    )
+                ],
+                latency_ms=1,
+                raw_results_count=1,
+            )
+
+    spy = SpySearchProvider()
+    fetch_mock = MockDocumentFetcher(
+        default_template="NASA Perseverance rover landed on Mars in February 2021."
+    )
+    ev_engine = EvidenceAssessmentEngine(
+        reranker=MockRerankerModel(), nli_model=MockNLIModel()
+    )
+    runner = ResearchGraphRunner(
+        search_provider=spy,
+        document_fetcher=fetch_mock,
+        evidence_engine=ev_engine,
+    )
+
+    decision, _ = await runner.execute_research(
+        claim_text="NASA Perseverance rover landed on Mars in 2021.",
+        depth=ResearchDepth.FAST,
+    )
+
+    assert len(spy.called_queries) >= 1
+    assert any(c.url == "https://spy.example.org/mars-rover" for c in decision.citations)
+
+
+@pytest.mark.asyncio
+async def test_multi_iteration_does_not_duplicate_evidence() -> None:
+    """Verify multi-round loops do not double-count iteration-1 passages into all_evidence."""
+
+    class LowRelReranker(RerankerModel):
+        async def rerank(
+            self, query: str, passages: list[tuple[str, str]], top_k: int = 5
+        ) -> list[RerankedPassageItem]:
+            return [
+                RerankedPassageItem(passage_id=pid, text=txt, relevance_score=0.25, rank=i + 1)
+                for i, (pid, txt) in enumerate(passages[:top_k])
+            ]
+
+    class TwoPassSearch(SearchProvider):
+        def __init__(self) -> None:
+            self.calls = 0
+
+        @property
+        def provider_name(self) -> str:
+            return "two_pass_search"
+
+        async def search(
+            self, query: str, max_results: int = 5, domain_filter: list[str] | None = None
+        ) -> SearchResponse:
+            self.calls += 1
+            results = (
+                [
+                    SearchResultItem(
+                        url="https://single.example.org/doc1",
+                        title="Doc 1",
+                        snippet="",
+                        provider_score=0.9,
+                    )
+                ]
+                if self.calls == 1
+                else []
+            )
+            return SearchResponse(
+                query=query,
+                provider_name=self.provider_name,
+                results=results,
+                latency_ms=1,
+                raw_results_count=len(results),
+            )
+
+    runner = ResearchGraphRunner(
+        search_provider=TwoPassSearch(),
+        document_fetcher=MockDocumentFetcher(default_template="Unique claim beta-991 verified."),
+        evidence_engine=EvidenceAssessmentEngine(
+            reranker=LowRelReranker(), nli_model=MockNLIModel()
+        ),
+    )
+
+    decision, state = await runner.execute_research(
+        claim_text="Unique claim beta-991 verified.",
+        depth=ResearchDepth.DEEP,
+    )
+
+    assert state.current_iteration >= 2
+    assert len(decision.supporting_evidence_ids) == 1
+
+
+@pytest.mark.asyncio
+async def test_fast_mode_executes_only_initial_pass_without_refinement() -> None:
+    """Verify FAST mode runs exactly one initial pass and never dispatches refinement queries."""
+
+    class LowRelReranker(RerankerModel):
+        async def rerank(
+            self, query: str, passages: list[tuple[str, str]], top_k: int = 5
+        ) -> list[RerankedPassageItem]:
+            return [
+                RerankedPassageItem(passage_id=pid, text=txt, relevance_score=0.20, rank=i + 1)
+                for i, (pid, txt) in enumerate(passages[:top_k])
+            ]
+
+    class SpySearch(SearchProvider):
+        def __init__(self) -> None:
+            self.queries: list[str] = []
+
+        @property
+        def provider_name(self) -> str:
+            return "fast_spy"
+
+        async def search(
+            self, query: str, max_results: int = 5, domain_filter: list[str] | None = None
+        ) -> SearchResponse:
+            self.queries.append(query)
+            return SearchResponse(
+                query=query,
+                provider_name=self.provider_name,
+                results=[
+                    SearchResultItem(
+                        url="https://fast.example.org/doc1",
+                        title="Fast Doc",
+                        snippet="Fast mode test claim theta-42.",
+                        provider_score=0.8,
+                    )
+                ],
+                latency_ms=1,
+                raw_results_count=1,
+            )
+
+    spy = SpySearch()
+    runner = ResearchGraphRunner(
+        search_provider=spy,
+        document_fetcher=MockDocumentFetcher(default_template="Fast mode test claim theta-42."),
+        evidence_engine=EvidenceAssessmentEngine(
+            reranker=LowRelReranker(), nli_model=MockNLIModel()
+        ),
+    )
+
+    _, state = await runner.execute_research(
+        claim_text="Fast mode test claim theta-42.",
+        depth=ResearchDepth.FAST,
+    )
+
+    assert state.current_iteration == 1
+    assert len(spy.queries) == 1
+
+
+@pytest.mark.asyncio
+async def test_conflict_resolution_queries_dispatched_on_conflict() -> None:
+    """Verify RESOLVE_CONFLICT triggers conflict resolution queries on iteration 2."""
+
+    class SplitNLI(NLIModel):
+        async def predict_stance(self, premise: str, hypothesis: str) -> StanceScoreResult:
+            if "confirms" in premise.lower():
+                return StanceScoreResult(
+                    relationship=EvidenceRelationship.SUPPORTS,
+                    entailment_prob=0.90,
+                    contradiction_prob=0.05,
+                    neutral_prob=0.05,
+                )
+            return StanceScoreResult(
+                relationship=EvidenceRelationship.CONTRADICTS,
+                entailment_prob=0.05,
+                contradiction_prob=0.90,
+                neutral_prob=0.05,
+            )
+
+    class ConflictSpySearch(SearchProvider):
+        def __init__(self) -> None:
+            self.queries: list[str] = []
+
+        @property
+        def provider_name(self) -> str:
+            return "conflict_spy"
+
+        async def search(
+            self, query: str, max_results: int = 5, domain_filter: list[str] | None = None
+        ) -> SearchResponse:
+            self.queries.append(query)
+            results = (
+                [
+                    SearchResultItem(
+                        url="https://conflict.example.org/yes",
+                        title="Yes",
+                        snippet="Report confirms gamma-88 metric.",
+                        provider_score=0.9,
+                    ),
+                    SearchResultItem(
+                        url="https://conflict.example.org/no",
+                        title="No",
+                        snippet="Audit denies gamma-88 metric.",
+                        provider_score=0.9,
+                    ),
+                ]
+                if len(self.queries) == 1
+                else []
+            )
+            return SearchResponse(
+                query=query,
+                provider_name=self.provider_name,
+                results=results,
+                latency_ms=1,
+                raw_results_count=len(results),
+            )
+
+    spy = ConflictSpySearch()
+    fetcher = MockDocumentFetcher(
+        custom_content_by_url={
+            "https://conflict.example.org/yes": "Report confirms gamma-88 metric.",
+            "https://conflict.example.org/no": "Audit denies gamma-88 metric.",
+        }
+    )
+    runner = ResearchGraphRunner(
+        search_provider=spy,
+        document_fetcher=fetcher,
+        evidence_engine=EvidenceAssessmentEngine(
+            reranker=MockRerankerModel(), nli_model=SplitNLI()
+        ),
+    )
+
+    await runner.execute_research(
+        claim_text="Gamma-88 metric reached record output.",
+        depth=ResearchDepth.STANDARD,
+    )
+
+    assert len(spy.queries) >= 2
+    assert any("official archives" in q for q in spy.queries[1:])
+
+
+@pytest.mark.asyncio
+async def test_raw_confidence_not_artificially_floored() -> None:
+    """Verify ResearchGraphRunner does not override weak atomic confidences with hardcoded floors."""
+
+    class WeakRefuteEvaluator(AtomicClaimVerdictEvaluator):
+        def evaluate_atomic_claim(
+            self, evidence_state: EvidenceState, is_subjective_or_opinion: bool = False
+        ) -> AtomicVerdictEvaluation:
+            return AtomicVerdictEvaluation(
+                verdict=AtomicClaimVerdict.REFUTED,
+                support_weight=0.0,
+                contradiction_weight=0.40,
+                confidence=0.40,
+                rationale="Weak refutation",
+            )
+
+    runner = ResearchGraphRunner(
+        search_provider=MockSearchProvider(),
+        document_fetcher=MockDocumentFetcher(default_template="Low confidence refutation omega-77."),
+        evidence_engine=EvidenceAssessmentEngine(
+            reranker=MockRerankerModel(),
+            nli_model=MockNLIModel(default_relationship=EvidenceRelationship.CONTRADICTS),
+        ),
+        atomic_evaluator=WeakRefuteEvaluator(),
+    )
+
+    decision, _ = await runner.execute_research(
+        claim_text="Low confidence refutation omega-77.",
+        depth=ResearchDepth.FAST,
+    )
+
+    assert decision.confidence < 0.70
+
+
+@pytest.mark.asyncio
+async def test_document_published_at_preserved_and_temporal_discrepancy_penalized() -> None:
+    """Verify FetchedContent.published_at propagates to Document and triggers temporal penalty."""
+
+    class DatedFetcher(DocumentFetcher):
+        async def fetch(self, url: str) -> FetchedContent:
+            return FetchedContent(
+                url=url,
+                canonical_url=url,
+                title="Dated Report",
+                published_at="2019-05-01T00:00:00Z",
+                main_text="Historical launch report without explicit inline year.",
+                content_hash="dated-hash",
+            )
+
+    runner = ResearchGraphRunner(
+        search_provider=MockSearchProvider(),
+        document_fetcher=DatedFetcher(),
+        evidence_engine=EvidenceAssessmentEngine(
+            reranker=MockRerankerModel(), nli_model=MockNLIModel()
+        ),
+    )
+
+    decision_dated, _ = await runner.execute_research(
+        claim_text="The satellite launched in 2023.",
+        depth=ResearchDepth.FAST,
+    )
+
+    class UndatedFetcher(DocumentFetcher):
+        async def fetch(self, url: str) -> FetchedContent:
+            return FetchedContent(
+                url=url,
+                canonical_url=url,
+                title="Undated Report",
+                published_at=None,
+                main_text="Historical launch report without explicit inline year.",
+                content_hash="undated-hash",
+            )
+
+    runner_undated = ResearchGraphRunner(
+        search_provider=MockSearchProvider(),
+        document_fetcher=UndatedFetcher(),
+        evidence_engine=EvidenceAssessmentEngine(
+            reranker=MockRerankerModel(), nli_model=MockNLIModel()
+        ),
+    )
+    decision_undated, _ = await runner_undated.execute_research(
+        claim_text="The satellite launched in 2023.",
+        depth=ResearchDepth.FAST,
+    )
+
+    assert decision_dated.confidence < decision_undated.confidence

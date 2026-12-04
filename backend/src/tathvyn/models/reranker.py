@@ -32,7 +32,7 @@ def _to_prob(val: float) -> float:
 
 
 class BGERerankerModel(RerankerModel):
-    """Passage relevance reranker using BAAI/bge-reranker-v2-m3."""
+    """Passage relevance reranker wrapping the configured CrossEncoder model."""
 
     def __init__(self, model_name: str | None = None, device: str | None = None) -> None:
         settings = get_settings()
@@ -77,8 +77,8 @@ class BGERerankerModel(RerankerModel):
         if not passages:
             return []
 
-        # Fast lexical pre-filtering if candidate pool is large to eliminate CPU latency bottleneck
-        if len(passages) > 16:
+        # Fast lexical pre-filtering only when candidate pool exceeds 64 to keep semantic recalls intact
+        if len(passages) > 64:
             q_tokens = set(query.lower().split())
             scored_candidates = []
             for pid, text in passages:
@@ -86,7 +86,7 @@ class BGERerankerModel(RerankerModel):
                 overlap = len(q_tokens & p_tokens) / max(len(q_tokens), 1)
                 scored_candidates.append((pid, text, overlap))
             scored_candidates.sort(key=lambda x: x[2], reverse=True)
-            eval_passages = [(pid, text) for pid, text, _ in scored_candidates[:16]]
+            eval_passages = [(pid, text) for pid, text, _ in scored_candidates[:64]]
         else:
             eval_passages = passages
 

@@ -21,8 +21,7 @@ class NormalizedClaimResult(NamedTuple):
 # Single consolidated regex for common inquiry prefixes
 _INQUIRY_PREFIX_PATTERN = re.compile(
     r"^(?:is\s+it\s+true\s+(?:that)?\s*|can\s+you\s+(?:please\s+)?verify\s+(?:that|if)?\s*|"
-    r"please\s+fact[- ]check\s+(?:that|if)?\s*|i\s+heard\s+(?:that)?\s*|"
-    r"(?:did|does|has|have|was|were)\s+)",
+    r"please\s+fact[- ]check\s+(?:that|if)?\s*|i\s+heard\s+(?:that)?\s*)",
     re.IGNORECASE,
 )
 

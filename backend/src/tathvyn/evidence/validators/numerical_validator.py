@@ -20,25 +20,55 @@ class NumericalValidationResult(NamedTuple):
     validation_status: str
 
 
-def _extract_quantities(text: str) -> list[float]:
-    """Extract quantitative measurement and count values, filtering out years and model numbers."""
-    # First, mask out hyphenated model/version identifiers like Chandrayaan-3, COVID-19, Boeing-747, F-16
-    cleaned = re.sub(r"[A-Za-z0-9]+-[0-9A-Za-z]+|[0-9A-Za-z]+-[A-Za-z0-9]+", " ", text)
-    # Mask out alphanumeric codes like G20, 4K, 3D, V2
-    cleaned = re.sub(r"[A-Za-z]+\d+|\d+[A-Za-z]+", " ", cleaned)
+_SCALE_MAP: dict[str, float] = {
+    "k": 1e3,
+    "thousand": 1e3,
+    "thousands": 1e3,
+    "lakh": 1e5,
+    "lakhs": 1e5,
+    "lac": 1e5,
+    "m": 1e6,
+    "mn": 1e6,
+    "million": 1e6,
+    "millions": 1e6,
+    "crore": 1e7,
+    "crores": 1e7,
+    "b": 1e9,
+    "bn": 1e9,
+    "billion": 1e9,
+    "billions": 1e9,
+    "t": 1e12,
+    "tn": 1e12,
+    "trillion": 1e12,
+    "trillions": 1e12,
+}
 
-    matches = re.findall(r"\b\d+(?:[.,]\d+)?\b", cleaned)
+_NUMBER_WITH_UNIT_RE = re.compile(
+    r"\b(\d+(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:(crores?|lakhs?|lacs?|trillions?|billions?|millions?|thousands?|bn|mn|tn)\b|([kKmMbBtT])\b)?",
+    re.IGNORECASE,
+)
+
+
+def _extract_quantities(text: str) -> list[float]:
+    """Extract quantitative values scaled by Indian/international units, filtering years and model IDs."""
+    # Mask hyphenated model/version identifiers (Chandrayaan-3, COVID-19, F-16) and letter-prefixed codes (G20, V2)
+    cleaned = re.sub(r"[A-Za-z]+-[0-9A-Za-z]+|[0-9]+-[A-Za-z]+", " ", text)
+    cleaned = re.sub(r"\b[A-Za-z]+\d+[A-Za-z0-9]*\b", " ", cleaned)
+
     numbers: list[float] = []
-    for m in matches:
-        raw = m.replace(",", "")
+    for match in _NUMBER_WITH_UNIT_RE.finditer(cleaned):
+        raw_num, word_unit, short_unit = match.groups()
+        # Only apply single-letter short unit (M/B/K/T) when directly attached to digits (e.g. 100M, not '5 m')
+        unit = (word_unit or "").lower()
+        if not unit and short_unit and match.group(0)[-len(short_unit) - 1 : -len(short_unit)].isdigit():
+            unit = short_unit.lower()
         try:
-            val = float(raw)
-            # Filter out 4-digit calendar years (1800-2099) - these are temporal markers, not empirical quantities
-            if val.is_integer() and 1800 <= int(val) <= 2099:
-                continue
-            numbers.append(val)
+            val = float(raw_num.replace(",", ""))
         except ValueError:
             continue
+        if not unit and val.is_integer() and 1800 <= int(val) <= 2099:
+            continue
+        numbers.append(val * _SCALE_MAP.get(unit, 1.0))
     return numbers
 
 
@@ -47,7 +77,7 @@ def validate_numerical_consistency(
     evidence_text: str,
     relative_tolerance: float = 0.08,
 ) -> NumericalValidationResult:
-    """Validate whether quantitative assertions in claim are corroborated by evidence text."""
+    """Validate whether all quantitative assertions in claim are corroborated by evidence text."""
     c_nums = _extract_quantities(claim_text)
     e_nums = _extract_quantities(evidence_text)
 
@@ -61,7 +91,6 @@ def validate_numerical_consistency(
         )
 
     if not e_nums:
-        # Evidence passage does not mention numbers; this does NOT contradict the claim
         return NumericalValidationResult(
             is_compatible=True,
             discrepancy_ratio=0.0,
@@ -70,14 +99,12 @@ def validate_numerical_consistency(
             validation_status="NO_EVIDENCE_NUMBERS",
         )
 
-    # Check if at least one claim quantity is matched in evidence within tolerance
     matched_count = 0
     min_discrepancies: list[float] = []
 
     for c_val in c_nums:
         if c_val == 0.0:
-            diff = min(abs(e_val) for e_val in e_nums)
-            rel_error = diff
+            rel_error = min(abs(e_val) for e_val in e_nums)
         else:
             rel_error = min(abs(c_val - e_val) / abs(c_val) for e_val in e_nums)
 
@@ -87,8 +114,7 @@ def validate_numerical_consistency(
 
     max_discrepancy = max(min_discrepancies) if min_discrepancies else 0.0
 
-    # If any asserted quantity matched, it is compatible
-    if matched_count > 0:
+    if matched_count == len(c_nums):
         return NumericalValidationResult(
             is_compatible=True,
             discrepancy_ratio=round(max_discrepancy, 4),
@@ -97,7 +123,6 @@ def validate_numerical_consistency(
             validation_status="VALID",
         )
 
-    # Evidence had quantitative figures, but none matched any of the claim's asserted quantities
     return NumericalValidationResult(
         is_compatible=False,
         discrepancy_ratio=round(max_discrepancy, 4),

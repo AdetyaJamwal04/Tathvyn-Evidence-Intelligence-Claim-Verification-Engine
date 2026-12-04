@@ -34,7 +34,7 @@ class UnsupportedLanguageError(VeriFactException):
 
     def __init__(self, detected_language: str, confidence: float) -> None:
         super().__init__(
-            message=f"VeriFact MVP supports English claims only. Detected: '{detected_language}' (confidence: {confidence:.2f}).",
+            message=f"Tathvyn supports English claims only. Detected: '{detected_language}' (confidence: {confidence:.2f}).",
             error_code="UNSUPPORTED_LANGUAGE",
             status_code=422,
             details={"detected_language": detected_language, "confidence": confidence},

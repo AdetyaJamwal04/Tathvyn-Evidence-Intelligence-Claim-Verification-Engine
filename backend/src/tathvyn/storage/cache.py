@@ -1,4 +1,4 @@
-"""Multi-Tier Caching Subsystem for VeriFact.
+"""Multi-Tier Caching Subsystem for Tathvyn.
 
 Provides high-throughput, low-latency caching for:
 1. Claim Verification Verdicts (sub-50ms repeat response time)
@@ -48,25 +48,35 @@ class CacheManager:
         cache_key = self._hash_key(prefix, key)
 
         if self.use_redis and time.time() >= self._redis_offline_until:
+            raw_val: Any = None
             try:
                 redis = get_redis_client()
                 if redis is not None:
                     raw_val = await redis.get(cache_key)
-                    if raw_val is not None:
-                        logger.debug("redis_cache_hit", key=cache_key)
-                        return json.loads(raw_val)
             except Exception as e:
                 self._redis_offline_until = time.time() + 60.0
                 logger.debug("redis_get_failed_fallback_to_memory", error=str(e))
+            if raw_val is not None:
+                try:
+                    decoded = json.loads(raw_val)
+                    logger.debug("redis_cache_hit", key=cache_key)
+                    return decoded
+                except (json.JSONDecodeError, TypeError) as e:
+                    logger.warning("redis_cache_corrupted", key=cache_key, error=str(e))
 
         # In-Memory Cache Fallback with LRU update
         entry = self._in_memory_cache.get(cache_key)
         if entry is not None:
             val_str, expires_at = entry
             if time.time() < expires_at:
+                try:
+                    decoded = json.loads(val_str)
+                except (json.JSONDecodeError, TypeError):
+                    self._in_memory_cache.pop(cache_key, None)
+                    return None
                 self._in_memory_cache.move_to_end(cache_key)
                 logger.debug("memory_cache_hit", key=cache_key)
-                return json.loads(val_str)
+                return decoded
             else:
                 self._in_memory_cache.pop(cache_key, None)
 
@@ -100,16 +110,33 @@ class CacheManager:
     # Specialized Cache Helper Methods
     # =========================================================================
 
-    async def get_cached_verdict(self, normalized_claim: str) -> dict[str, Any] | None:
-        """Retrieve cached claim verification payload."""
-        val = await self.get("verdict", normalized_claim)
+    @staticmethod
+    def _verdict_cache_key(normalized_claim: str, depth: str | None = None) -> str:
+        cleaned = " ".join(normalized_claim.strip().lower().split())
+        depth_tag = str(getattr(depth, "value", depth) or "default").lower()
+        return f"{cleaned}|depth={depth_tag}"
+
+    async def get_cached_verdict(
+        self, normalized_claim: str, depth: str | None = None
+    ) -> dict[str, Any] | None:
+        """Retrieve cached claim verification payload keyed by normalized claim and depth."""
+        val = await self.get("verdict", self._verdict_cache_key(normalized_claim, depth))
         return val if isinstance(val, dict) else None
 
     async def set_cached_verdict(
-        self, normalized_claim: str, verdict_data: dict[str, Any], ttl_seconds: int = 86400
+        self,
+        normalized_claim: str,
+        verdict_data: dict[str, Any],
+        ttl_seconds: int = 86400,
+        depth: str | None = None,
     ) -> None:
-        """Cache claim verification payload (default TTL: 24h)."""
-        await self.set("verdict", normalized_claim, verdict_data, ttl_seconds=ttl_seconds)
+        """Cache claim verification payload keyed by normalized claim and depth (default TTL: 24h)."""
+        await self.set(
+            "verdict",
+            self._verdict_cache_key(normalized_claim, depth),
+            verdict_data,
+            ttl_seconds=ttl_seconds,
+        )
 
     async def get_cached_search_results(
         self, query: str, provider: str

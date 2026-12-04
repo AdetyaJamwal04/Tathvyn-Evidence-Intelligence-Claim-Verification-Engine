@@ -9,11 +9,7 @@ dependencies = [
     "uvicorn[standard]>=0.30.0",
     "pydantic>=2.7.0",
     "pydantic-settings>=2.2.0",
-    "sqlalchemy[asyncio]>=2.0.30",
-    "asyncpg>=0.29.0",
-    "pgvector>=0.2.5",
     "redis[hiredis]>=5.0.4",
-    "alembic>=1.13.1",
     "httpx>=0.27.0",
     "structlog>=24.1.0",
     "python-dotenv>=1.0.1",
@@ -75,6 +71,7 @@ warn_unused_ignores = true
 [tool.pytest.ini_options]
 minversion = "8.0"
 asyncio_mode = "auto"
+pythonpath = ["src"]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 addopts = "-v --cov=src/tathvyn --cov-report=term-missing"

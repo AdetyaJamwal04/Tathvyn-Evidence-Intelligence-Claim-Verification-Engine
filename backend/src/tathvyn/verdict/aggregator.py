@@ -79,12 +79,7 @@ class ParentVerdictAggregator:
                 iv = InternalVerdict.INSUFFICIENT_EVIDENCE
 
             pub = INTERNAL_TO_PUBLIC_VERDICT[iv]
-            rationale = (
-                f"Multi-source web search ({docs_retrieved} sources) found zero corroborating evidence. "
-                "The complete absence of confirmation in authoritative records refutes the assertion."
-                if iv == InternalVerdict.REFUTED and verdict == AtomicClaimVerdict.INSUFFICIENT
-                else f"Single atomic proposition evaluated as {verdict.value}."
-            )
+            rationale = f"Single atomic proposition evaluated as {verdict.value}."
 
             return ParentAggregationResult(
                 internal_verdict=iv,
@@ -143,34 +138,7 @@ class ParentVerdictAggregator:
                 rationale="Critical core proposition refuted by evidence.",
             )
 
-        # 5. All REFUTED (via negative-evidence path from atomic evaluator)
-        if all(v == AtomicClaimVerdict.REFUTED for v in all_verdicts):
-            return ParentAggregationResult(
-                internal_verdict=InternalVerdict.REFUTED,
-                public_label=PublicVerdict.LIKELY_FALSE,
-                framing_concerns=False,
-                rationale="No corroborating evidence found across searched sources. Extraordinary claims require extraordinary evidence.",
-            )
-
-        # 6. All INSUFFICIENT but documents WERE actually retrieved — this is the
-        # "no evidence found for a searchable topic" signal (fabricated/false claims).
-        if (
-            all(v == AtomicClaimVerdict.INSUFFICIENT for v in all_verdicts)
-            and docs_retrieved >= 2
-            and support_count == 0
-        ):
-            return ParentAggregationResult(
-                internal_verdict=InternalVerdict.REFUTED,
-                public_label=PublicVerdict.LIKELY_FALSE,
-                framing_concerns=False,
-                rationale=(
-                    f"Extensive multi-source search ({docs_retrieved} sources) found zero corroborating evidence. "
-                    "For extraordinary factual claims, absence of any confirmation across authoritative sources "
-                    "constitutes a refutation."
-                ),
-            )
-
-        # 7. Default to INSUFFICIENT_EVIDENCE (truly no data — e.g., network failure or obscure topic)
+        # 5. Default to INSUFFICIENT_EVIDENCE (no corroboration or contradiction found)
         return ParentAggregationResult(
             internal_verdict=InternalVerdict.INSUFFICIENT_EVIDENCE,
             public_label=PublicVerdict.UNVERIFIED,
