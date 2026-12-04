@@ -62,11 +62,14 @@ frontend/dist/
 backend/.venv/
 backend/.pytest_cache/
 backend/.ruff_cache/
+backend/.mypy_cache/
 backend/.coverage
 backend/__pycache__/
 
-# Agent guide
+# Agent guide & graph artifacts
 .agent/
+.agents/
+graphify-out/
 # Firebase
 .firebase/
 
