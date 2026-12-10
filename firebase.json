@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "site": "tathvyn-production",
+    "site": "tathvyn-app-261211",
     "public": "frontend/dist",
     "ignore": [
       "firebase.json",
@@ -28,13 +28,6 @@
       }
     ],
     "rewrites": [
-      {
-        "source": "/api/**",
-        "run": {
-          "serviceId": "tathvyn-backend",
-          "region": "us-central1"
-        }
-      },
       {
         "source": "**",
         "destination": "/index.html"

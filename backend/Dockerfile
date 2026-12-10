@@ -63,7 +63,7 @@ pipeline('text-classification', model='cross-encoder/nli-distilroberta-base'); \
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD curl -f http://localhost:${PORT:-8080}/api/v1/health || exit 1
+    CMD curl -f http://localhost:${PORT:-8080}/api/v1/health/live || exit 1
 
 # Launch FastAPI server with Uvicorn
 # --forwarded-allow-ips='*' trusts X-Forwarded-For from GCP load balancer/Firebase proxy

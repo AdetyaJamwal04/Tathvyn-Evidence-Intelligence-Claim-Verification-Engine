@@ -2,6 +2,7 @@ services:
   - type: web
     name: tathvyn
     runtime: python
+    rootDir: backend
     buildCommand: pip install uv && uv sync --frozen --no-dev
     startCommand: uv run tathvyn server --port $PORT
     envVars:

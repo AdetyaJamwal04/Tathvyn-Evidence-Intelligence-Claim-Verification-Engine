@@ -90,7 +90,7 @@ EXPOSE 8080
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:${PORT:-8080}/api/v1/health || exit 1
+    CMD curl -f http://localhost:${PORT:-8080}/api/v1/health/live || exit 1
 
 # Launch FastAPI server
 CMD ["sh", "-c", "python -m uvicorn tathvyn.api.app:create_app --factory --host 0.0.0.0 --port ${PORT:-8080} --forwarded-allow-ips='*'"]
