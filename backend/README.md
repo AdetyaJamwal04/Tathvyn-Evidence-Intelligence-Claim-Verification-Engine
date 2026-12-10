@@ -29,7 +29,7 @@ backend/
 │   ├── verdict/          # Epistemic aggregation, calibration, explainer
 │   └── workers/          # Async job queue & background worker loop
 ├── scripts/              # CLI verification & benchmark runners
-├── tests/                # 146 unit tests & 50-claim evaluation benchmark
+├── tests/                # Unit tests & 50-claim evaluation benchmark
 ├── Dockerfile            # Production Dockerfile for Cloud Run (pre-cached weights)
 ├── .gcloudignore         # Cloud Build optimization
 ├── pyproject.toml        # Hatchling build specification & dependencies
@@ -65,11 +65,10 @@ Tathvyn includes an automated 50-claim seed benchmark suite evaluated across all
 
 | Metric | Measured Value | Production Target | Status |
 | :--- | :--- | :--- | :---: |
-| **Overall Accuracy** | **86.0%** | $\ge 85.0\%$ | ✅ **PASS** |
-| **Macro-F1 Score** | **83.3%** | $\ge 80.0\%$ | ✅ **PASS** |
-| **Expected Calibration Error (ECE)** | **0.0599** | $\le 0.0800$ | ✅ **PASS** |
-| **Brier Calibration Score** | **0.1457** | $\le 0.1500$ | ✅ **PASS** |
-| **Decision Latency** | **~115 ms / claim** | $< 500	ext{ ms}$ | ✅ **PASS** |
+| **Overall Accuracy** | **76.0%** | $\ge 85.0\%$ | ⚠️ **IN REVIEW** |
+| **Macro-F1 Score** | **76.1%** | $\ge 80.0\%$ | ⚠️ **IN REVIEW** |
+| **Expected Calibration Error (ECE)** | **0.2133** | $\le 0.0800$ | ⚠️ **IN REVIEW** |
+| **Brier Calibration Score** | **0.2324** | $\le 0.1500$ | ⚠️ **IN REVIEW** |
 
 Run the automated evaluation benchmark:
 ```powershell
@@ -81,27 +80,31 @@ uv run python scripts/run_benchmark.py --output-dir reports/
 
 ## ☁️ Production Deployment (Google Cloud Run)
 
-The backend is deployed to **Google Cloud Run** in region `us-central1`:
+The backend is deployed to **Google Cloud Run** in region `us-central1` using scale-to-zero settings:
 
 ```powershell
 # 1. Build and push image with Cloud Build
-gcloud builds submit backend --tag us-central1-docker.pkg.dev/tathvyn-production/tathvyn-repo/backend:latest
+gcloud builds submit backend --tag us-central1-docker.pkg.dev/tathvyn-app-261211/tathvyn-repo/backend:latest --project tathvyn-app-261211
 
 # 2. Deploy to Cloud Run
 gcloud run deploy tathvyn-backend `
-  --image us-central1-docker.pkg.dev/tathvyn-production/tathvyn-repo/backend:latest `
+  --image us-central1-docker.pkg.dev/tathvyn-app-261211/tathvyn-repo/backend:latest `
+  --project tathvyn-app-261211 `
   --region us-central1 `
   --platform managed `
   --allow-unauthenticated `
-  --memory 4Gi `
+  --memory 2Gi `
   --cpu 2 `
-  --min-instances 1 `
-  --set-env-vars "Tathvyn_ENVIRONMENT=production" `
+  --min-instances 0 `
+  --max-instances 1 `
+  --cpu-throttling `
+  --timeout 300 `
+  --set-env-vars '^@^TATHVYN_ENVIRONMENT=production@TATHVYN_CORS_ORIGINS=["https://tathvyn-app-261211.web.app","https://tathvyn-app-261211.firebaseapp.com"]' `
   --set-secrets "GEMINI_API_KEY=gemini-api-key:latest,TAVILY_API_KEY=tavily-api-key:latest"
 ```
 
-* **Live Cloud Run URL**: `https://tathvyn-backend-906432301218.us-central1.run.app`
-* **Health Endpoint**: `/api/v1/health`
+* **Live Cloud Run URL**: `https://tathvyn-backend-865120017688.us-central1.run.app`
+* **Liveness Endpoint**: `/api/v1/health/live`
 
 
 ## 🩺 System Health & Readiness Endpoints

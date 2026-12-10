@@ -1,55 +1,53 @@
-# Google Cloud Platform (GCP) & Firebase Production Deployment Guide
+# Google Cloud Platform (GCP) & Firebase Zero-Budget Deployment Guide
 
-This guide details the exact, battle-tested production deployment runbook for **Tathvyn** using **Google Cloud Run (Backend)** + **Firebase Hosting (Frontend CDN)** + **Google Secret Manager (Encrypted Credentials)**.
+This guide details the zero-budget production deployment runbook for **Tathvyn** using **Google Cloud Run (scale-to-zero Backend)** + **Firebase Hosting (Frontend SPA CDN)** + **Google Secret Manager (Encrypted Credentials)**.
 
 ---
 
-## 🏛️ Architecture Overview
+## Architecture Overview
 
-```
+```text
                          [User Browser]
                                │
                ┌───────────────┴───────────────┐
                ▼                               ▼
-       Static Assets (HTML/JS/CSS)       API Calls & SSE Stream
+       Static Assets (HTML/JS/CSS)       API Calls & SSE Stream (direct via VITE_API_URL)
                │                               │
                ▼                               ▼
- [Firebase Hosting (Global Edge CDN)] [Google Cloud Run]
-  https://tathvyn-production.web.app   https://tathvyn-backend-906432301218.us-central1.run.app
-  ├── / (SPA Claim Studio)             ├── /api/v1/health (Health check)
-  └── /404.html (Edge Fallback Card)   ├── /api/v1/verify (REST verification)
-               │                       └── /api/v1/verify/stream (SSE pipeline stream)
-       Instant edge delivery                   │
-       Automated health diagnostic             ▼
+ [Firebase Hosting (Global Edge CDN)] [Google Cloud Run (min-instances=0)]
+  https://tathvyn-app-261211.web.app    https://tathvyn-backend-...us-central1.run.app
+  ├── / (SPA Claim Studio)             ├── /api/v1/health/live (Liveness probe)
+  └── /404.html (Edge Fallback Card)   ├── /api/v1/check (REST verification)
+                                       └── /api/v1/verify/stream (SSE stream, >60s safe)
+                                               │
+                                               ▼
                                      [Google Secret Manager]
-                                       ├── GEMINI_API_KEY (gemini-3.8-flash & Google Search Grounding)
-                                       └── TAVILY_API_KEY (Tavily search provider)
+                                       ├── GEMINI_API_KEY
+                                       └── TAVILY_API_KEY
 ```
 
-* **Frontend**: Hosted on Firebase Hosting (Google's Global Edge CDN). Instant page loads, global SSL/TLS certificates, zero cold starts. Includes an active edge fallback page (`404.html`) with an interactive health diagnostic ping.
-* **Backend**: Hosted on Google Cloud Run (`tathvyn-backend`). Fully managed container with 2 vCPUs and 4 GB RAM, with 1 warm min-instance to avoid model loading delays.
+* **Frontend**: Hosted on Firebase Hosting. Configured with `VITE_API_URL` pointing directly to Cloud Run so SSE streams are not truncated by Firebase Hosting's 60-second proxy limit.
+* **Backend**: Hosted on Google Cloud Run (`tathvyn-backend`, `us-central1`) with `--min-instances 0`, `--max-instances 1`, `--cpu-throttling`, `--cpu 2`, `--memory 2Gi` (or `4Gi` if needed), and in-memory caching/queue fallback (no paid Redis or Cloud SQL instances).
 * **Resilient Multi-Provider Retrieval**:
-  1. **Tavily Search API** (with sanitized Bearer token and basic depth)
-  2. **Gemini Google Search Grounding** (`gemini-3.8-flash` via `google-genai`), bypassing cloud datacenter IP blocks
-  3. **DuckDuckGo Search Provider** (zero-key live web fallback)
-  4. **Brave Search Provider**
-* **Secrets**: Stored in Google Secret Manager, encrypted at rest, and mounted directly into container memory at runtime.
-* **CORS**: Cloud Run permits cross-origin requests directly from `https://tathvyn-production.web.app` with credentials.
+  1. **Tavily Search API** (`TAVILY_API_KEY`)
+  2. **Gemini Google Search Grounding** (`gemini-2.5-flash` via `google-genai`)
+  3. **DuckDuckGo Search Provider** (zero-key web fallback)
+  4. **Brave Search Provider** (`BRAVE_SEARCH_API_KEY`)
+* **Secrets**: Stored in Google Secret Manager and mounted at runtime (`backend/.gcloudignore` excludes `.env*`).
+* **CORS**: `TATHVYN_CORS_ORIGINS` explicitly permits `https://tathvyn-app-261211.web.app` and `https://tathvyn-app-261211.firebaseapp.com`.
 
 ---
 
-## 🚀 Step-by-Step Deployment Runbook
+## Step-by-Step Deployment Runbook
 
 ### Step 1: Tooling & Authentication
 
 Ensure `gcloud` (Google Cloud SDK) and `firebase-tools` are installed:
 ```powershell
-# Authenticate CLIs
 gcloud auth login
 firebase login
 
-# Set active project
-gcloud config set project tathvyn-production
+gcloud config set project tathvyn-app-261211
 ```
 
 ---
@@ -63,7 +61,8 @@ gcloud services enable `
   cloudbuild.googleapis.com `
   secretmanager.googleapis.com `
   firebase.googleapis.com `
-  firebasehosting.googleapis.com
+  firebasehosting.googleapis.com `
+  --project tathvyn-app-261211
 ```
 
 ---
@@ -75,18 +74,18 @@ gcloud services enable `
 gcloud artifacts repositories create tathvyn-repo `
   --repository-format=docker `
   --location=us-central1 `
-  --description="Docker repository for Tathvyn"
+  --description="Docker repository for Tathvyn" `
+  --project tathvyn-app-261211
 ```
 
-#### 2. Grant Permissions to the Project Service Account:
-Cloud Build and Cloud Run run under the compute service account (`PROJECT_NUMBER-compute@developer.gserviceaccount.com`). Grant it the required roles:
+#### 2. Grant Permissions to the Compute Service Account:
 ```powershell
-$SA = "906432301218-compute@developer.gserviceaccount.com"
+$SA = "865120017688-compute@developer.gserviceaccount.com"
 
-gcloud projects add-iam-policy-binding tathvyn-production --member="serviceAccount:$SA" --role="roles/storage.objectViewer"
-gcloud projects add-iam-policy-binding tathvyn-production --member="serviceAccount:$SA" --role="roles/logging.logWriter"
-gcloud projects add-iam-policy-binding tathvyn-production --member="serviceAccount:$SA" --role="roles/artifactregistry.writer"
-gcloud projects add-iam-policy-binding tathvyn-production --member="serviceAccount:$SA" --role="roles/secretmanager.secretAccessor"
+gcloud projects add-iam-policy-binding tathvyn-app-261211 --member="serviceAccount:$SA" --role="roles/storage.objectViewer"
+gcloud projects add-iam-policy-binding tathvyn-app-261211 --member="serviceAccount:$SA" --role="roles/logging.logWriter"
+gcloud projects add-iam-policy-binding tathvyn-app-261211 --member="serviceAccount:$SA" --role="roles/artifactregistry.writer"
+gcloud projects add-iam-policy-binding tathvyn-app-261211 --member="serviceAccount:$SA" --role="roles/secretmanager.secretAccessor"
 ```
 
 ---
@@ -98,73 +97,75 @@ gcloud projects add-iam-policy-binding tathvyn-production --member="serviceAccou
 
 ```powershell
 # Store Gemini Key
-gcloud secrets create gemini-api-key --replication-policy="automatic" 2>$null
-"YOUR_GEMINI_API_KEY".Trim() | gcloud secrets versions add gemini-api-key --data-file=- --project tathvyn-production
+gcloud secrets create gemini-api-key --replication-policy="automatic" --project tathvyn-app-261211 2>$null
+"YOUR_GEMINI_API_KEY".Trim() | gcloud secrets versions add gemini-api-key --data-file=- --project tathvyn-app-261211
 
 # Store Tavily Key
-gcloud secrets create tavily-api-key --replication-policy="automatic" 2>$null
-"YOUR_TAVILY_API_KEY".Trim() | gcloud secrets versions add tavily-api-key --data-file=- --project tathvyn-production
+gcloud secrets create tavily-api-key --replication-policy="automatic" --project tathvyn-app-261211 2>$null
+"YOUR_TAVILY_API_KEY".Trim() | gcloud secrets versions add tavily-api-key --data-file=- --project tathvyn-app-261211
 ```
 
 ---
 
 ### Step 5: Build Backend Container with Cloud Build
 
-Cloud Build will package the container and pre-cache Hugging Face model weights (`ms-marco-MiniLM-L-6-v2` and `nli-distilroberta-base`) to eliminate cold-start inference latency:
+Cloud Build packages the container (using CPU-only Linux PyTorch wheels) and pre-caches Hugging Face model weights (`ms-marco-MiniLM-L-6-v2` and `nli-distilroberta-base`):
 
 ```powershell
-gcloud builds submit backend --tag us-central1-docker.pkg.dev/tathvyn-production/tathvyn-repo/backend:latest
+gcloud builds submit backend `
+  --tag us-central1-docker.pkg.dev/tathvyn-app-261211/tathvyn-repo/backend:latest `
+  --project tathvyn-app-261211
 ```
 
 ---
 
-### Step 6: Deploy Backend to Cloud Run
+### Step 6: Deploy Backend to Cloud Run (Scale-to-Zero)
 
 ```powershell
 gcloud run deploy tathvyn-backend `
-  --image us-central1-docker.pkg.dev/tathvyn-production/tathvyn-repo/backend:latest `
+  --image us-central1-docker.pkg.dev/tathvyn-app-261211/tathvyn-repo/backend:latest `
+  --project tathvyn-app-261211 `
   --region us-central1 `
   --platform managed `
   --allow-unauthenticated `
-  --memory 4Gi `
+  --memory 2Gi `
   --cpu 2 `
-  --min-instances 1 `
-  --set-env-vars "Tathvyn_ENVIRONMENT=production" `
+  --min-instances 0 `
+  --max-instances 1 `
+  --cpu-throttling `
+  --timeout 300 `
+  --set-env-vars '^@^TATHVYN_ENVIRONMENT=production@TATHVYN_CORS_ORIGINS=["https://tathvyn-app-261211.web.app","https://tathvyn-app-261211.firebaseapp.com"]' `
   --set-secrets "GEMINI_API_KEY=gemini-api-key:latest,TAVILY_API_KEY=tavily-api-key:latest"
 ```
 
-* Cloud Run outputs the service URL: `https://tathvyn-backend-906432301218.us-central1.run.app`
-* Test health endpoint: `https://tathvyn-backend-906432301218.us-central1.run.app/api/v1/health`
+* Capture the Cloud Run URL:
+  `$BACKEND_URL = gcloud run services describe tathvyn-backend --project tathvyn-app-261211 --region us-central1 --format "value(status.url)"`
+* Test health endpoint: `Invoke-RestMethod "$BACKEND_URL/api/v1/health/live"`
 
 ---
 
 ### Step 7: Build & Deploy Frontend to Firebase Hosting
 
-#### 1. Build Production Bundle:
 ```powershell
 cd frontend
+$env:VITE_API_URL = $BACKEND_URL
 npm run build
+Remove-Item Env:VITE_API_URL
 cd ..
-```
-
-#### 2. Deploy to Firebase:
-```powershell
 firebase deploy --only hosting
 ```
 
-The live web application and edge fallback gateway are instantly live:
-- **Application URL**: `https://tathvyn-production.web.app`
-- **Fallback Gateway**: `https://tathvyn-production.web.app/404.html`
+* **Application URL**: `https://tathvyn-app-261211.web.app`
+* **Fallback Gateway**: `https://tathvyn-app-261211.web.app/404.html`
 
 ---
 
-## 🔄 Routine Maintenance Commands
+## Routine Maintenance Commands
 
 | Action | Command |
 | :--- | :--- |
-| **Re-deploy Backend** (after Python code changes) | `gcloud builds submit backend --tag us-central1-docker.pkg.dev/tathvyn-production/tathvyn-repo/backend:latest`<br>`gcloud run deploy tathvyn-backend --image us-central1-docker.pkg.dev/tathvyn-production/tathvyn-repo/backend:latest --region us-central1` |
-| **Re-deploy Frontend** (after React code changes) | `cd frontend; npm run build; cd ..; firebase deploy --only hosting` |
-| **View Live Backend Logs** | `gcloud run services logs tail tathvyn-backend --region us-central1` |
-| **Check Cloud Run Health** | `curl -s https://tathvyn-backend-906432301218.us-central1.run.app/api/v1/health` |
+| **Re-deploy Backend** | `gcloud builds submit backend --tag us-central1-docker.pkg.dev/tathvyn-app-261211/tathvyn-repo/backend:latest --project tathvyn-app-261211`<br>`gcloud run deploy tathvyn-backend --image us-central1-docker.pkg.dev/tathvyn-app-261211/tathvyn-repo/backend:latest --project tathvyn-app-261211 --region us-central1` |
+| **Re-deploy Frontend** | `cd frontend; $env:VITE_API_URL = "<cloud-run-url>"; npm run build; Remove-Item Env:VITE_API_URL; cd ..; firebase deploy --only hosting` |
+| **View Live Backend Logs** | `gcloud run services logs tail tathvyn-backend --project tathvyn-app-261211 --region us-central1` |
 | **Clean Obsolete Container Images** | `gcloud artifacts docker images delete IMAGE_PATH@DIGEST --quiet --delete-tags` |
-| **Destroy Outdated Secret Versions** | `gcloud secrets versions destroy VERSION --secret=SECRET_NAME --project tathvyn-production --quiet` |
+| **Destroy Outdated Secret Versions** | `gcloud secrets versions destroy VERSION --secret=SECRET_NAME --project tathvyn-app-261211 --quiet` |

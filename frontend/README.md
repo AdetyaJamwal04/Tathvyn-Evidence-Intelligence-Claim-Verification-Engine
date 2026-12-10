@@ -20,7 +20,6 @@ frontend/
 │   │   ├── SearchSection.jsx # Centered hero, search omnibar, example claim chips
 │   │   ├── StreamingProgress.jsx # Live pipeline stage progress indicator
 │   │   ├── ResultsView.jsx   # Epistemic verdict headline, confidence bars, citations
-│   │   └── ThemeToggle.jsx   # Dark/light theme persistence
 │   ├── App.jsx               # Primary layout & state coordinator
 │   ├── index.css             # CSS custom properties, tokens, animations
 │   └── main.jsx              # React DOM entrypoint with top-level ErrorBoundary
@@ -64,9 +63,12 @@ npm run dev
 ```
 Open `http://localhost:3000/`. API requests are automatically proxied to the local backend at `http://localhost:8000`.
 
-### 3. Production Build
-```bash
+### 3. Unit Tests & Production Build
+```powershell
+npm test
+$env:VITE_API_URL = "https://tathvyn-backend-865120017688.us-central1.run.app"
 npm run build
+Remove-Item Env:VITE_API_URL
 ```
 Generates optimized, minified bundles into `dist/`.
 
@@ -75,14 +77,16 @@ Generates optimized, minified bundles into `dist/`.
 ## ☁️ Production Deployment (Firebase Hosting)
 
 The frontend is deployed to **Firebase Hosting** (Google Edge CDN) at:
-**[https://tathvyn-production.web.app](https://tathvyn-production.web.app)**
+**[https://tathvyn-app-261211.web.app](https://tathvyn-app-261211.web.app)**
 
 ### Build & Deploy:
 ```powershell
-# 1. Build production assets
+# 1. Build production assets targeting Cloud Run directly
+$env:VITE_API_URL = "https://tathvyn-backend-865120017688.us-central1.run.app"
 npm run build
+Remove-Item Env:VITE_API_URL
 
 # 2. Deploy to Firebase Hosting (from project root)
 cd ..
-firebase deploy --only hosting
+firebase deploy --only hosting --project tathvyn-app-261211
 ```

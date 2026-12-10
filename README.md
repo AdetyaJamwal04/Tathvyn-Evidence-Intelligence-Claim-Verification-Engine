@@ -1,7 +1,7 @@
 # Tathvyn - Evidence Intelligence & Automated Claim Verification Platform
 
-[![Live Demo](https://img.shields.io/badge/Live_Demo-tathvyn--production.web.app-brightgreen.svg)](https://tathvyn-production.web.app)
-[![Google Cloud Run](https://img.shields.io/badge/Google_Cloud_Run-Deployed-4285F4.svg)](https://tathvyn-backend-906432301218.us-central1.run.app/api/v1/health)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-tathvyn--app--261211.web.app-brightgreen.svg)](https://tathvyn-app-261211.web.app)
+[![Google Cloud Run](https://img.shields.io/badge/Google_Cloud_Run-Deployed-4285F4.svg)](https://tathvyn-backend-865120017688.us-central1.run.app/api/v1/health/live)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![Node.js 20+](https://img.shields.io/badge/node-20+-green.svg)](https://nodejs.org/)
 [![Vite](https://img.shields.io/badge/vite-5.4+-646CFF.svg)](https://vitejs.dev/)
@@ -16,10 +16,10 @@
 
 Tathvyn is live and deployed in production across Google Cloud:
 
-* **Web Application (Global Edge CDN)**: [https://tathvyn-production.web.app](https://tathvyn-production.web.app)
-* **Backend API (Google Cloud Run)**: [https://tathvyn-backend-906432301218.us-central1.run.app](https://tathvyn-backend-906432301218.us-central1.run.app/api/v1/health)
-* **Fallback Gateway**: [https://tathvyn-production.web.app/404.html](https://tathvyn-production.web.app/404.html)
-* **Architecture**: Decoupled Firebase Hosting (Google Edge CDN) + Google Cloud Run (2 vCPU, 4 GiB RAM, warm instance) + Google Secret Manager (encrypted credentials).
+* **Web Application (Global Edge CDN)**: [https://tathvyn-app-261211.web.app](https://tathvyn-app-261211.web.app)
+* **Backend API (Google Cloud Run)**: [https://tathvyn-backend-865120017688.us-central1.run.app](https://tathvyn-backend-865120017688.us-central1.run.app/api/v1/health/live)
+* **Fallback Gateway**: [https://tathvyn-app-261211.web.app/404.html](https://tathvyn-app-261211.web.app/404.html)
+* **Architecture**: Decoupled Firebase Hosting (Google Edge CDN) + Google Cloud Run (2 vCPU, 2 GiB RAM, scale-to-zero `--min-instances 0`) + Google Secret Manager (encrypted credentials).
 
 ---
 
@@ -40,7 +40,7 @@ Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/
 │   │   └── main.jsx
 │   ├── public/
 │   │   └── 404.html           # Edge fallback page with automated live health diagnostics
-│   ├── package.json           # Node dependencies (React 18, Lucide icons, Vite)
+│   ├── package.json           # Node dependencies (React 18, Vite)
 │   └── vite.config.js         # Dev server & reverse proxy to backend (:8000)
 ├── backend/                   # Python 3.12+ FastAPI & Verification Intelligence Engine
 │   ├── src/tathvyn/
@@ -62,15 +62,15 @@ Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/
 │   │   ├── storage/           # Multi-tiered Redis & high-speed memory cache
 │   │   └── verdict/           # Epistemic aggregation, Brier calibration, grounded explainer
 │   ├── scripts/               # CLI verification & evaluation benchmark runners
-│   ├── tests/                 # 146-test recursive test suite & 50-claim seed benchmark
+│   ├── tests/                 # Automated test suite & 50-claim seed benchmark
 │   ├── pyproject.toml         # Python packaging & dependencies (Hatchling)
 │   ├── Dockerfile             # Production container for Google Cloud Run (pre-cached ML models)
-│   ├── .gcloudignore          # Cloud Build ignore rules (excludes .venv and cache)
+│   ├── .gcloudignore          # Cloud Build ignore rules (excludes .venv, .env*, tests, and cache)
 │   └── main.py                # Backend FastAPI & CLI entry point
-├── docs/                      # 27 comprehensive architectural specifications & ADRs
-│   └── GCP_DEPLOYMENT_GUIDE.md# Step-by-step production runbook
+├── docs/                      # Comprehensive architectural specifications & ADRs
+│   └── GCP_DEPLOYMENT_GUIDE.md# Step-by-step zero-budget deployment runbook
 ├── firebase.json              # Firebase Hosting configuration & SPA rewrite rules
-├── .firebaserc                # Firebase project mapping (tathvyn-production)
+├── .firebaserc                # Firebase project mapping (tathvyn-app-261211)
 ├── main.py                    # Root convenience launcher (proxies into backend/)
 └── README.md
 ```
@@ -81,7 +81,7 @@ Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/
 
 1. **Multi-Tier Resilient Evidence Retrieval**:
    - Primary retrieval via **Tavily Search API** with sanitized token headers.
-   - Cloud-native live web fallback via **Google Search Grounding** (`gemini-3.8-flash`), bypassing cloud datacenter IP blocks.
+   - Cloud-native live web fallback via **Google Search Grounding** (`gemini-2.5-flash`), bypassing cloud datacenter IP blocks.
    - Zero-key live web fallback via **DuckDuckGo Search Provider** and **Brave Search**.
    - **Zero Hallucination Safeguard**: Strictly rejects mock or placeholder (`example.org`) citations in production (`Refusing mock fallback`). When evidence is unavailable, the engine abstains safely (`INSUFFICIENT_EVIDENCE / UNVERIFIED`).
 
@@ -94,8 +94,8 @@ Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/
 4. **Local Neural Cross-Encoders**:
    - Pre-cached container weights for `cross-encoder/ms-marco-MiniLM-L-6-v2` (semantic relevance reranking) and `cross-encoder/nli-distilroberta-base` (directional entailment/contradiction classification).
 
-5. **Absence-of-Evidence Epistemic Refutation**:
-   - Decisively refutes fabricated claims (e.g., fictitious military strikes or celebrity death hoaxes) when broad multi-source authoritative searches yield direct contradiction, achieving **85%-90% calibrated confidence**.
+5. **Contradiction-Grounded Epistemic Refutation**:
+   - Refutes fabricated claims (e.g., fictitious military strikes or celebrity death hoaxes) when authoritative multi-source retrieval finds direct contradiction, while safely abstaining (`INSUFFICIENT_EVIDENCE` / `UNVERIFIABLE`) when evidence is absent.
 
 6. **Two-Tier Graceful Fallback System**:
    - **Static Edge Gateway (`404.html`)**: Edge fallback hosted on Firebase CDN with automatic and interactive live health diagnostics pinging `/api/v1/health`.
@@ -165,21 +165,26 @@ uv run python main.py verify "Chandrayaan-3 successfully landed on the Moon in A
 See **[docs/GCP_DEPLOYMENT_GUIDE.md](docs/GCP_DEPLOYMENT_GUIDE.md)** for full step-by-step instructions.
 
 ```powershell
-# 1. Build and deploy Backend to Cloud Run
-gcloud builds submit backend --tag us-central1-docker.pkg.dev/tathvyn-production/tathvyn-repo/backend:latest
+# 1. Build and deploy Backend to Cloud Run (scale-to-zero / Always Free settings)
+gcloud builds submit backend --tag us-central1-docker.pkg.dev/tathvyn-app-261211/tathvyn-repo/backend:latest --project tathvyn-app-261211
 gcloud run deploy tathvyn-backend `
-  --image us-central1-docker.pkg.dev/tathvyn-production/tathvyn-repo/backend:latest `
+  --image us-central1-docker.pkg.dev/tathvyn-app-261211/tathvyn-repo/backend:latest `
+  --project tathvyn-app-261211 `
   --region us-central1 `
   --platform managed `
   --allow-unauthenticated `
-  --memory 4Gi `
+  --memory 2Gi `
   --cpu 2 `
-  --min-instances 1 `
-  --set-env-vars "Tathvyn_ENVIRONMENT=production" `
+  --min-instances 0 `
+  --max-instances 1 `
+  --cpu-throttling `
+  --timeout 300 `
+  --set-env-vars '^@^TATHVYN_ENVIRONMENT=production@TATHVYN_CORS_ORIGINS=["https://tathvyn-app-261211.web.app","https://tathvyn-app-261211.firebaseapp.com"]' `
   --set-secrets "GEMINI_API_KEY=gemini-api-key:latest,TAVILY_API_KEY=tavily-api-key:latest"
 
 # 2. Build and deploy Frontend to Firebase Hosting
 cd frontend
+$env:VITE_API_URL = (gcloud run services describe tathvyn-backend --project tathvyn-app-261211 --region us-central1 --format "value(status.url)")
 npm run build
 cd ..
 firebase deploy --only hosting
@@ -193,18 +198,17 @@ firebase deploy --only hosting
 
 | Metric | Measured Value | Production Target | Status |
 | :--- | :--- | :--- | :---: |
-| **Overall Accuracy** | **86.0%** | $\ge 85.0\%$ | ✅ **PASS** |
-| **Macro-F1 Score** | **83.3%** | $\ge 80.0\%$ | ✅ **PASS** |
-| **Expected Calibration Error (ECE)** | **0.0599** | $\le 0.0800$ | ✅ **PASS** |
-| **Brier Calibration Score** | **0.1457** | $\le 0.1500$ | ✅ **PASS** |
-| **Per-Claim Decision Latency** | **~115 ms** | $< 500	ext{ ms}$ | ✅ **PASS** |
+| **Overall Accuracy** | **76.0%** | $\ge 85.0\%$ | ⚠️ **IN REVIEW** |
+| **Macro-F1 Score** | **76.1%** | $\ge 80.0\%$ | ⚠️ **IN REVIEW** |
+| **Expected Calibration Error (ECE)** | **0.2133** | $\le 0.0800$ | ⚠️ **IN REVIEW** |
+| **Brier Calibration Score** | **0.2324** | $\le 0.1500$ | ⚠️ **IN REVIEW** |
 
 #### Per-Verdict Epistemic Class Performance
-- **`REFUTED`**: 100.0% Precision | 100.0% Recall | **100.0% F1** (17/17 correct)
-- **`UNVERIFIABLE`**: 100.0% Precision | 100.0% Recall | **100.0% F1** (5/5 correct)
-- **`INSUFFICIENT_EVIDENCE`**: 100.0% Precision | 100.0% Recall | **100.0% F1** (5/5 correct)
-- **`SUPPORTED`**: 66.7% Precision | 100.0% Recall | **80.0% F1** (14/14 retrieved)
-- **`PARTIALLY_SUPPORTED`**: 100.0% Precision | 22.2% Recall | **36.4% F1**
+- **`SUPPORTED`**: 73.7% Precision | 100.0% Recall | **84.9% F1** (14 claims)
+- **`REFUTED`**: 73.3% Precision | 64.7% Recall | **68.8% F1** (17 claims)
+- **`PARTIALLY_SUPPORTED`**: 100.0% Precision | 33.3% Recall | **50.0% F1** (9 claims)
+- **`INSUFFICIENT_EVIDENCE`**: 62.5% Precision | 100.0% Recall | **76.9% F1** (5 claims)
+- **`UNVERIFIABLE`**: 100.0% Precision | 100.0% Recall | **100.0% F1** (5 claims)
 
 ### Real-World & Adversarial Claim Archetypes
 
@@ -231,7 +235,7 @@ firebase deploy --only hosting
 - **Response**: `text/event-stream` emitting structured JSON events for each pipeline stage (`ANALYZING`, `DECOMPOSED`, `SEARCHING`, `RETRIEVING`, `INFERENCE`, `SYNTHESIZING`, `COMPLETED`).
 
 ### 2. Synchronous Claim Verification
-`POST /api/v1/verify` or `POST /api/v1/check`
+`POST /api/v1/check`
 - **Request Body**:
   ```json
   {
@@ -269,26 +273,30 @@ firebase deploy --only hosting
 - **Response (`200 OK`)**:
   ```json
   {
-    "status": "healthy",
+    "status": "degraded",
     "version": "1.0.0",
     "uptime_seconds": 197.32,
-    "database_connected": true,
-    "redis_connected": true,
+    "database_connected": false,
+    "redis_connected": false,
     "timestamp": "2026-10-03T20:57:13.138222Z"
   }
   ```
+  *(Reports `healthy` when Redis is connected; `database_connected` reflects absence of external SQL persistence.)*
 
 ---
 
 ## 🧪 Testing & Validation
 
-Run the 146-test recursive test suite:
+Run the backend and frontend test suites:
 ```powershell
 cd backend
 uv run pytest tests/ -v
+
+cd ..\frontend
+npm test
 ```
 
-All 146 unit tests validate:
+The test suites validate:
 - Canonical enums & domain models
 - CrossEncoder semantic reranker & DeBERTa NLI inference
 - Atomic clause decomposition & entity normalization
