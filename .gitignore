@@ -70,6 +70,7 @@ backend/__pycache__/
 .agent/
 .agents/
 graphify-out/
+project_audit/
 # Firebase
 .firebase/
 
