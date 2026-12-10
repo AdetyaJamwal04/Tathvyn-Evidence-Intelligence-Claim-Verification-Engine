@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 
 const EXAMPLE_QUERIES = [
   "Is coffee bad for your heart?",
@@ -6,8 +6,7 @@ const EXAMPLE_QUERIES = [
   "Do electric vehicles produce more lifetime emissions?",
 ];
 
-export default function SearchSection({ claim, setClaim, onVerify, isLoading }) {
-  const [depth, setDepth] = useState('FAST');
+export default function SearchSection({ claim, setClaim, depth = 'FAST', setDepth, onVerify, isLoading }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -62,6 +61,14 @@ export default function SearchSection({ claim, setClaim, onVerify, isLoading }) 
             disabled={isLoading}
           >
             <span>⚡ Fast Path</span>
+          </button>
+          <button
+            type="button"
+            className={`depth-toggle-btn ${depth === 'STANDARD' ? 'active' : ''}`}
+            onClick={() => setDepth('STANDARD')}
+            disabled={isLoading}
+          >
+            <span>⚖️ Standard</span>
           </button>
           <button
             type="button"

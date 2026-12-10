@@ -3,21 +3,31 @@
  * and Distributed Background Research Polling.
  */
 
-const envUrl = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
-const isLocal = typeof window !== 'undefined' && (
-  window.location.hostname === 'localhost' ||
-  window.location.hostname === '127.0.0.1' ||
-  window.location.port === '8080'
-);
-const isFirebase = typeof window !== 'undefined' && (
-  window.location.hostname.endsWith('.web.app') ||
-  window.location.hostname.endsWith('.firebaseapp.com')
-);
-const BASE_URL = (isLocal || isFirebase) ? '' : envUrl;
+export function resolveBaseUrl(
+  locationObj = typeof window !== 'undefined' ? window.location : undefined,
+  viteApiUrl = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_API_URL : ''
+) {
+  const envUrl = (viteApiUrl || '').replace(/\/+$/, '');
+  const hostname = locationObj?.hostname || '';
+  const isLocal = hostname === 'localhost' || hostname === '127.0.0.1';
+  return isLocal ? '' : envUrl;
+}
+
+export function sanitizeCitationUrl(url) {
+  if (!url || typeof url !== 'string') return null;
+  try {
+    const parsed = new URL(url.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+const BASE_URL = resolveBaseUrl();
 
 /**
  * Stream verification progress events in real-time until completion.
- * 
+ *
  * @param {string} claim The claim text to verify.
  * @param {string} depth "FAST", "STANDARD", or "DEEP"
  * @param {function} onStageUpdate Callback receiving { stage, message, queries?, atomic_claims? }
@@ -42,8 +52,10 @@ export async function streamVerifyClaim(claim, depth = 'FAST', onStageUpdate = (
     });
 
     if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.detail || `Server responded with ${response.status}`);
+      const errBody = await response.json().catch(() => ({}));
+      const err = new Error(errBody.detail || errBody.title || `Server responded with ${response.status}`);
+      err.status = response.status;
+      throw err;
     }
 
     const reader = response.body.getReader();
@@ -61,27 +73,26 @@ export async function streamVerifyClaim(claim, depth = 'FAST', onStageUpdate = (
 
       for (const line of lines) {
         const trimmed = line.trim();
-        if (trimmed.startsWith('data:')) {
-          const jsonStr = trimmed.replace(/^data:\s*/, '');
-          if (!jsonStr) continue;
+        if (!trimmed.startsWith('data:')) continue;
+        const jsonStr = trimmed.replace(/^data:\s*/, '');
+        if (!jsonStr) continue;
 
-          try {
-            const eventData = JSON.parse(jsonStr);
+        let eventData;
+        try {
+          eventData = JSON.parse(jsonStr);
+        } catch (e) {
+          console.warn('Could not parse SSE event:', jsonStr, e);
+          continue;
+        }
 
-            if (eventData.stage === 'COMPLETED') {
-              finalResult = eventData.result;
-            } else if (eventData.stage === 'FAILED') {
-              throw new Error(eventData.error || 'Verification failed');
-            } else {
-              onStageUpdate(eventData);
-            }
-          } catch (e) {
-            if (e.message !== 'Verification failed') {
-              console.warn('Could not parse SSE event:', jsonStr, e);
-            } else {
-              throw e;
-            }
-          }
+        if (eventData.stage === 'COMPLETED') {
+          finalResult = eventData.result;
+        } else if (eventData.stage === 'FAILED') {
+          const err = new Error(eventData.error || 'Verification failed');
+          err.noFallback = true;
+          throw err;
+        } else {
+          onStageUpdate(eventData);
         }
       }
     }
@@ -92,8 +103,11 @@ export async function streamVerifyClaim(claim, depth = 'FAST', onStageUpdate = (
 
     throw new Error('Stream concluded without returning a completed verdict.');
   } catch (error) {
+    if (error?.noFallback || (error?.status >= 400 && error?.status < 500)) {
+      throw error;
+    }
     console.warn('Streaming error, falling back to standard verification endpoint:', error);
-    // Fallback to synchronous endpoint
+    // Fallback to synchronous endpoint only on transport/5xx/truncated stream failures
     return await fallbackSyncVerify(claim, normalizedDepth, onStageUpdate);
   }
 }
@@ -115,7 +129,7 @@ async function fallbackSyncVerify(claim, depth, onStageUpdate) {
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.detail || `Backend error: ${res.statusText}`);
+    throw new Error(errorData.detail || errorData.title || `Backend error: ${res.statusText}`);
   }
 
   return await res.json();
@@ -133,7 +147,7 @@ export async function dispatchAsyncJob(claim, depth = 'DEEP') {
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.detail || `Backend error: ${res.statusText}`);
+    throw new Error(errorData.detail || errorData.title || `Backend error: ${res.statusText}`);
   }
 
   return await res.json();
@@ -150,7 +164,7 @@ export async function pollAsyncJob(jobId) {
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.detail || `Backend error: ${res.statusText}`);
+    throw new Error(errorData.detail || errorData.title || `Backend error: ${res.statusText}`);
   }
 
   return await res.json();
@@ -174,4 +188,3 @@ export async function checkHealth() {
     return { status: 'offline', error: err.message };
   }
 }
-

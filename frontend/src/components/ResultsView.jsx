@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { sanitizeCitationUrl } from '../api/client';
 
 export default function ResultsView({ result, onEditQuery }) {
   const [copied, setCopied] = useState(false);
@@ -229,12 +230,13 @@ export default function ResultsView({ result, onEditQuery }) {
           <div className="sources-grid" id="sources-grid">
             {citations.map((cite, idx) => {
               const auth = getAuthorityStyle(cite.authority_class);
+              const safeUrl = sanitizeCitationUrl(cite.url);
               return (
                 <a
                   key={idx}
-                  href={cite.url || '#'}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={safeUrl || undefined}
+                  target={safeUrl ? '_blank' : undefined}
+                  rel={safeUrl ? 'noopener noreferrer' : undefined}
                   className="source-card"
                   style={{ borderLeft: `3px solid ${auth.color}` }}
                 >

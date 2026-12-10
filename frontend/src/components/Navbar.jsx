@@ -2,21 +2,28 @@ import React, { useEffect, useState } from 'react';
 
 export default function Navbar({ onReset }) {
   const [isDark, setIsDark] = useState(() => {
-    return (
-      localStorage.getItem('tathvyn-theme') === 'dark' ||
-      window.matchMedia('(prefers-color-scheme: dark)').matches
-    );
+    try {
+      return (
+        localStorage.getItem('tathvyn-theme') === 'dark' ||
+        window.matchMedia('(prefers-color-scheme: dark)').matches
+      );
+    } catch {
+      return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+    }
   });
 
   useEffect(() => {
     if (isDark) {
       document.body.classList.add('dark');
       document.documentElement.setAttribute('data-theme', 'dark');
-      localStorage.setItem('tathvyn-theme', 'dark');
     } else {
       document.body.classList.remove('dark');
       document.documentElement.removeAttribute('data-theme');
-      localStorage.setItem('tathvyn-theme', 'light');
+    }
+    try {
+      localStorage.setItem('tathvyn-theme', isDark ? 'dark' : 'light');
+    } catch {
+      // Ignore storage failures in restricted browser privacy modes.
     }
   }, [isDark]);
 

@@ -25,10 +25,11 @@ export default function App() {
     const targetQuery = queryToVerify || claim;
     if (!targetQuery.trim()) return;
 
+    const depthLabels = { FAST: 'Fast Path', STANDARD: 'Standard', DEEP: 'Deep Research' };
     setSelectedDepth(depth);
     setViewState('loading');
     setCurrentStage('ANALYZING');
-    setStageMessage(`Connecting to verification engine (${depth === 'DEEP' ? 'Deep Research' : 'Fast Path'})...`);
+    setStageMessage(`Connecting to verification engine (${depthLabels[depth] || 'Fast Path'})...`);
     setStageData(null);
     setErrorMessage(null);
     setResult(null);
@@ -69,6 +70,8 @@ export default function App() {
           <SearchSection
             claim={claim}
             setClaim={setClaim}
+            depth={selectedDepth}
+            setDepth={setSelectedDepth}
             onVerify={handleVerify}
             isLoading={false}
           />
