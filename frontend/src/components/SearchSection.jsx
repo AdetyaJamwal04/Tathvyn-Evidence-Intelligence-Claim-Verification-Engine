@@ -1,9 +1,9 @@
 import React from 'react';
 
 const EXAMPLE_QUERIES = [
-  "Is coffee bad for your heart?",
-  "Did Sweden join NATO in 2024?",
-  "Do electric vehicles produce more lifetime emissions?",
+  "Chandrayaan-3 landed near the Moon's south pole in August 2023.",
+  "The Great Wall of China is visible from the Moon with the naked eye.",
+  "Electric vehicles produce fewer lifetime emissions than gasoline cars.",
 ];
 
 export default function SearchSection({ claim, setClaim, depth = 'FAST', setDepth, onVerify, isLoading }) {
