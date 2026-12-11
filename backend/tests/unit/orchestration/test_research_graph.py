@@ -434,3 +434,45 @@ async def test_document_published_at_preserved_and_temporal_discrepancy_penalize
     )
 
     assert decision_dated.confidence < decision_undated.confidence
+
+
+@pytest.mark.asyncio
+async def test_initial_iteration_runs_even_if_claim_analysis_is_slow(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify slow cold-start claim analysis does not exhaust search budget before iteration 1."""
+    import tathvyn.orchestration.budget as budget_mod
+    from tathvyn.orchestration.budget import BudgetLimits
+
+    monkeypatch.setitem(
+        budget_mod._DEFAULT_LIMITS,
+        ResearchDepth.FAST,
+        BudgetLimits(max_queries=3, max_iterations=0, max_tokens=10_000, max_latency_seconds=0.01),
+    )
+
+    runner = ResearchGraphRunner(
+        search_provider=MockSearchProvider(),
+        document_fetcher=MockDocumentFetcher(
+            default_template="The Pacific Ocean is the largest ocean on Earth."
+        ),
+        evidence_engine=EvidenceAssessmentEngine(
+            reranker=MockRerankerModel(), nli_model=MockNLIModel()
+        ),
+    )
+    orig_analyze = runner.claims_pipeline.analyze
+
+    def slow_analyze(*args: object, **kwargs: object) -> object:
+        import time
+
+        time.sleep(0.05)
+        return orig_analyze(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(runner.claims_pipeline, "analyze", slow_analyze)
+
+    decision, state = await runner.execute_research(
+        claim_text="The Pacific Ocean is the largest ocean on Earth.",
+        depth=ResearchDepth.FAST,
+    )
+
+    assert state.current_iteration == 1
+    assert len(decision.citations) >= 1

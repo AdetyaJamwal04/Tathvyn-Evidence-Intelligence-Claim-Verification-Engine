@@ -84,6 +84,10 @@ CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2'); \
 pipeline('text-classification', model='cross-encoder/nli-distilroberta-base'); \
 "
 
+# Force offline Hub/Transformers loading at runtime to eliminate cold-start HTTP 429 retries
+ENV HF_HUB_OFFLINE=1 \
+    TRANSFORMERS_OFFLINE=1
+
 
 # Expose default port
 EXPOSE 8080

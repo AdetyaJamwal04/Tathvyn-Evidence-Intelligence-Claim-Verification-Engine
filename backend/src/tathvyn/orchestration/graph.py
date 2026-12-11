@@ -164,7 +164,6 @@ class ResearchGraphRunner:
     ) -> AsyncGenerator[dict[str, Any], None]:
         """Run the full adaptive research graph for a given claim proposition, streaming stage events."""
         req_id = request_id or uuid4()
-        budget = BudgetTracker(depth=depth)
 
         yield {
             "stage": "ANALYZING",
@@ -229,15 +228,17 @@ class ResearchGraphRunner:
         atomic_claims_by_id = {ac.atomic_claim_id: ac for ac in atomic_claims}
         seen_urls: set[str] = set()
         last_loop_decision: LoopDecisionResult | None = None
+        budget = BudgetTracker(depth=depth)
         max_claim_queries = min(budget.limits.max_queries, get_settings().max_search_queries_per_claim)
 
         # 2. Iterative Adaptive Loop
         while True:
-            try:
-                budget.enforce_limits()
-            except BudgetExhaustedError as exc:
-                logger.warning("Research budget hard limit reached, stopping loop", error=str(exc))
-                break
+            if budget.iterations_completed >= 1:
+                try:
+                    budget.enforce_limits()
+                except BudgetExhaustedError as exc:
+                    logger.warning("Research budget hard limit reached, stopping loop", error=str(exc))
+                    break
 
             budget.record_iteration()
             iteration = budget.iterations_completed

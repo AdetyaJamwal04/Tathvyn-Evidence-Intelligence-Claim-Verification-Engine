@@ -71,10 +71,10 @@ class DeBERTaNLIModel(NLIModel):
         hypothesis: str,
     ) -> StanceScoreResult:
         """Evaluate logical stance between premise (evidence) and hypothesis (claim)."""
-        pipe = self._get_pipeline()
-        if pipe is not None:
-            import asyncio
+        import asyncio
 
+        pipe = await asyncio.to_thread(self._get_pipeline)
+        if pipe is not None:
             try:
                 pair_input = {"text": premise, "text_pair": hypothesis}
                 outputs = await asyncio.to_thread(pipe, pair_input, truncation=True, max_length=512)
@@ -104,9 +104,10 @@ class DeBERTaNLIModel(NLIModel):
         """Batch evaluate stances using GPU/CPU vectorized pipeline."""
         if not pairs:
             return []
-        pipe = self._get_pipeline()
+        import asyncio
+
+        pipe = await asyncio.to_thread(self._get_pipeline)
         if pipe is not None:
-            import asyncio
             try:
                 inputs = [{"text": p, "text_pair": h} for p, h in pairs]
                 outputs = await asyncio.to_thread(pipe, inputs, truncation=True, max_length=512, batch_size=16)

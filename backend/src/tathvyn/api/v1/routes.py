@@ -195,21 +195,21 @@ async def stream_verify_claim(
                     clean_event = {k: v for k, v in event.items() if isinstance(v, (str, int, float, bool, list, dict))}
                     yield f"data: {json.dumps(clean_event)}\n\n"
         except Exception as e:
+            from tathvyn.common.exceptions import VeriFactException
+
             degradation.record_request(
                 latency_seconds=time.perf_counter() - start_time, success=False
             )
             logger.error("Error in verify_stream", error=str(e), exc_info=True)
-            yield (
-                "data: "
-                + json.dumps(
-                    {
-                        "stage": "FAILED",
-                        "error": "Verification failed due to an internal processing error.",
-                        "error_code": "STREAM_ERROR",
-                    }
-                )
-                + "\n\n"
-            )
+            if isinstance(e, VeriFactException) and e.status_code < 500:
+                payload = {"stage": "FAILED", "error": e.message, "error_code": e.error_code}
+            else:
+                payload = {
+                    "stage": "FAILED",
+                    "error": "Verification failed due to an internal processing error.",
+                    "error_code": "STREAM_ERROR",
+                }
+            yield f"data: {json.dumps(payload)}\n\n"
 
     return StreamingResponse(
         event_generator(),

@@ -184,6 +184,33 @@ async def test_stream_verify_sanitizes_internal_errors() -> None:
 
 
 @pytest.mark.asyncio
+async def test_stream_verify_surfaces_client_tathvyn_error() -> None:
+    """Verify /api/v1/verify/stream exposes 4xx TathvynError messages like UnsupportedLanguageError."""
+    from collections.abc import AsyncGenerator
+
+    from tathvyn.common.exceptions import UnsupportedLanguageError
+    from tathvyn.storage.cache import CacheManager
+
+    class LanguageRejectingEngine:
+        async def verify_stream(self, **kwargs: object) -> AsyncGenerator[dict[str, object], None]:
+            raise UnsupportedLanguageError("es", 0.96)
+            yield {}
+
+    app = create_app()
+    app.state.research_engine = LanguageRejectingEngine()
+    app.state.cache_manager = CacheManager(use_redis=False)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.post(
+            "/api/v1/verify/stream",
+            json={"claim": "La velocidad de la luz.", "depth": "FAST"},
+        )
+    assert resp.status_code == 200
+    assert "English claims only" in resp.text
+    assert '"error_code": "UNSUPPORTED_LANGUAGE"' in resp.text
+
+
+@pytest.mark.asyncio
 async def test_wildcard_cors_disables_credentials_and_optional_api_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

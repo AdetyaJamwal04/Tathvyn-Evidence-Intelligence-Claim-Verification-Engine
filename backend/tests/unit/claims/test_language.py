@@ -68,3 +68,14 @@ def test_language_gate_threshold_is_0_85(monkeypatch: pytest.MonkeyPatch) -> Non
     )
     with pytest.raises(UnsupportedLanguageError):
         enforce_language_gate("claro texto")
+
+
+def test_english_homograph_claims_not_rejected_as_portuguese_or_spanish() -> None:
+    """Verify short English claims containing homographs like 'do' or 'a' pass the gate."""
+    for claim in (
+        "Do electric vehicles produce more lifetime emissions?",
+        "Electric vehicles produce fewer lifetime emissions than gasoline cars.",
+        "A solar eclipse occurs when the Moon passes between Earth and the Sun.",
+        "No human has walked on Mars.",
+    ):
+        assert enforce_language_gate(claim) == "en"

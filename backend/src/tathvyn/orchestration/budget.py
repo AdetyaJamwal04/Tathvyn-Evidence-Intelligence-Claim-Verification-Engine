@@ -29,19 +29,19 @@ _DEFAULT_LIMITS: dict[ResearchDepth, BudgetLimits] = {
         max_queries=3,
         max_iterations=0,
         max_tokens=10_000,
-        max_latency_seconds=6.0,
+        max_latency_seconds=20.0,
     ),
     ResearchDepth.STANDARD: BudgetLimits(
         max_queries=8,
         max_iterations=2,
         max_tokens=35_000,
-        max_latency_seconds=18.0,
+        max_latency_seconds=35.0,
     ),
     ResearchDepth.DEEP: BudgetLimits(
         max_queries=15,
         max_iterations=3,
         max_tokens=80_000,
-        max_latency_seconds=40.0,
+        max_latency_seconds=60.0,
     ),
 }
 

@@ -90,10 +90,10 @@ class BGERerankerModel(RerankerModel):
         else:
             eval_passages = passages
 
-        model = self._get_model()
-        if model is not None:
-            import asyncio
+        import asyncio
 
+        model = await asyncio.to_thread(self._get_model)
+        if model is not None:
             pairs = [[query, text] for _, text in eval_passages]
             try:
                 scores = await asyncio.to_thread(model.predict, pairs, batch_size=16)
