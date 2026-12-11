@@ -1,9 +1,9 @@
 import React from 'react';
 
 const EXAMPLE_QUERIES = [
-  "Chandrayaan-3 landed near the Moon's south pole in August 2023.",
-  "The Great Wall of China is visible from the Moon with the naked eye.",
-  "Electric vehicles produce fewer lifetime emissions than gasoline cars.",
+  "The Pacific Ocean is the largest ocean on Earth.",
+  "Penicillin was discovered by Alexander Fleming in 1928.",
+  "Humans only use 10 percent of their brains.",
 ];
 
 export default function SearchSection({ claim, setClaim, depth = 'FAST', setDepth, onVerify, isLoading }) {
