@@ -13,14 +13,17 @@ from uuid import UUID, uuid4
 from tathvyn.claims.pipeline import ClaimIntelligencePipeline
 from tathvyn.common.config import get_settings
 from tathvyn.common.enums import (
+    AtomExecutionStatus,
     AtomicClaimVerdict,
     ClaimVerifiability,
     InternalVerdict,
+    ObligationStatus,
     PassageOrigin,
     PublicVerdict,
     ResearchDepth,
     ResearchLoopDecision,
     ResearchStateStatus,
+    ResearchStopReason,
 )
 from tathvyn.common.exceptions import BudgetExhaustedError
 from tathvyn.common.logging import get_logger
@@ -32,7 +35,11 @@ from tathvyn.common.models.source import Document, Passage
 from tathvyn.common.models.verdict import Citation, VerdictDecision
 from tathvyn.evidence.engine import EvidenceAssessmentEngine
 from tathvyn.orchestration.budget import BudgetTracker
-from tathvyn.orchestration.controller import AdaptiveLoopController, LoopDecisionResult
+from tathvyn.orchestration.controller import (
+    AdaptiveLoopController,
+    AtomObligationState,
+    LoopDecisionResult,
+)
 from tathvyn.orchestration.formulator import QueryFormulator
 from tathvyn.retrieval.fetcher import HTTPDocumentFetcher
 from tathvyn.retrieval.interfaces import DocumentFetcher, SearchProvider, SearchResultItem
@@ -238,7 +245,7 @@ class ResearchGraphRunner:
             "domain": domain_name,
         }
 
-        # Track documents and passages across iterations
+        # Track documents, passages, and mandatory per-atom verification obligations
         docs_by_id: dict[UUID, Document] = {}
         passages_by_id: dict[UUID, Passage] = {}
         executed_queries: list[str] = []
@@ -246,6 +253,19 @@ class ResearchGraphRunner:
         latest_clusters_by_claim: dict[UUID, list[ProvenanceGroup]] = {}
         current_conflicts: list[Any] = []
         atomic_claims_by_id = {ac.atomic_claim_id: ac for ac in atomic_claims}
+        claim_types_set = {claim.primary_type, *claim.secondary_types}
+        atom_states_by_id: dict[UUID, AtomObligationState] = {
+            ac.atomic_claim_id: AtomObligationState(
+                atomic_claim_id=ac.atomic_claim_id,
+                counterevidence_required=True,
+                primary_source_required=self.formulator.requires_primary_source(
+                    ac, claim_types=claim_types_set
+                ),
+            )
+            for ac in atomic_claims
+        }
+        has_operational_failure = False
+        budget_exhausted_stop = False
         seen_urls: set[str] = set()
         last_loop_decision: LoopDecisionResult | None = None
         budget = BudgetTracker(depth=depth)
@@ -257,6 +277,7 @@ class ResearchGraphRunner:
                 try:
                     budget.enforce_limits()
                 except BudgetExhaustedError as exc:
+                    budget_exhausted_stop = True
                     logger.warning("Research budget hard limit reached, stopping loop", error=str(exc))
                     break
 
@@ -264,43 +285,121 @@ class ResearchGraphRunner:
             iteration = budget.iterations_completed
             state.current_iteration = iteration
 
-            # Formulate queries
+            pending_counter_claims = [
+                atomic_claims_by_id[ac_id]
+                for ac_id, ob in atom_states_by_id.items()
+                if ob.counterevidence_required and ob.counterevidence_status == ObligationStatus.PENDING
+            ]
+            pending_primary_claims = [
+                atomic_claims_by_id[ac_id]
+                for ac_id, ob in atom_states_by_id.items()
+                if ob.primary_source_required and ob.primary_source_status == ObligationStatus.PENDING
+            ]
+            remaining_query_budget = max(0, max_claim_queries - budget.queries_consumed)
+
+            # Formulate tagged queries (ac_id, query_str, kind) reserving mandatory obligation slots
+            tagged_queries: list[tuple[UUID, str, str]] = []
             if iteration == 1:
-                queries_to_run = self.formulator.formulate_initial_queries(
-                    atomic_claims, max_queries=max_claim_queries
-                )
+                if budget.limits.max_iterations == 0:
+                    # Single-pass FAST profile: run initial discovery + mandatory obligations in Pass 1
+                    reserved_fast_counter = min(
+                        len(pending_counter_claims), max(0, remaining_query_budget - 1)
+                    )
+                    initial_cap = max(1, remaining_query_budget - reserved_fast_counter)
+                    initial_cap = min(len(atomic_claims), initial_cap)
+                    init_qs = self.formulator.formulate_initial_queries(
+                        atomic_claims, max_queries=initial_cap
+                    )
+                    tagged_queries.extend((ac_id, q, "INITIAL") for ac_id, q in init_qs)
+                    used_after_init = {q.lower() for _, q, _ in tagged_queries}
+                    rem_after_init = max(0, remaining_query_budget - len(tagged_queries))
+                    if rem_after_init > 0 and pending_counter_claims:
+                        c_qs = self.formulator.formulate_counterevidence_queries(
+                            pending_counter_claims,
+                            past_queries=[*executed_queries, *used_after_init],
+                            max_queries=rem_after_init,
+                        )
+                        tagged_queries.extend((ac_id, q, "COUNTEREVIDENCE") for ac_id, q in c_qs)
+                    rem_after_counter = max(0, remaining_query_budget - len(tagged_queries))
+                    if rem_after_counter > 0 and pending_primary_claims:
+                        used_so_far = {q.lower() for _, q, _ in tagged_queries}
+                        p_qs = self.formulator.formulate_primary_source_queries(
+                            pending_primary_claims,
+                            past_queries=[*executed_queries, *used_so_far],
+                            max_queries=rem_after_counter,
+                        )
+                        tagged_queries.extend((ac_id, q, "PRIMARY_SOURCE") for ac_id, q in p_qs)
+                else:
+                    reserved_mandatory = len(pending_counter_claims) + len(pending_primary_claims)
+                    initial_cap = max(1, remaining_query_budget - reserved_mandatory)
+                    init_qs = self.formulator.formulate_initial_queries(
+                        atomic_claims, max_queries=min(len(atomic_claims), initial_cap)
+                    )
+                    tagged_queries.extend((ac_id, q, "INITIAL") for ac_id, q in init_qs)
             elif last_loop_decision and last_loop_decision.decision == ResearchLoopDecision.RESOLVE_CONFLICT:
-                queries_to_run = self.formulator.formulate_conflict_resolution_queries(
+                conflict_qs = self.formulator.formulate_conflict_resolution_queries(
                     conflicts=current_conflicts,
                     atomic_claims_by_id=atomic_claims_by_id,
                     past_queries=executed_queries,
-                    max_queries=2,
+                    max_queries=min(2, remaining_query_budget) if remaining_query_budget > 0 else 0,
                 )
+                tagged_queries.extend((ac_id, q, "CONFLICT") for ac_id, q in conflict_qs)
+            elif last_loop_decision and last_loop_decision.decision == ResearchLoopDecision.SEARCH_CONTRADICTION:
+                c_qs = self.formulator.formulate_counterevidence_queries(
+                    atomic_claims=pending_counter_claims,
+                    past_queries=executed_queries,
+                    max_queries=min(len(pending_counter_claims), remaining_query_budget),
+                )
+                tagged_queries.extend((ac_id, q, "COUNTEREVIDENCE") for ac_id, q in c_qs)
+            elif last_loop_decision and last_loop_decision.decision == ResearchLoopDecision.SEARCH_PRIMARY:
+                p_qs = self.formulator.formulate_primary_source_queries(
+                    atomic_claims=pending_primary_claims,
+                    past_queries=executed_queries,
+                    max_queries=min(len(pending_primary_claims), remaining_query_budget),
+                )
+                tagged_queries.extend((ac_id, q, "PRIMARY_SOURCE") for ac_id, q in p_qs)
             else:
+                reserved_mandatory = len(pending_counter_claims) + len(pending_primary_claims)
+                refine_cap = min(3, max(0, remaining_query_budget - reserved_mandatory))
                 unresolved = [
                     atomic_claims_by_id[ac_id]
                     for ac_id, st in latest_evidence_states.items()
                     if st.coverage_score < 0.60
                 ]
-                queries_to_run = self.formulator.formulate_refinement_queries(
-                    unresolved_atomic_claims=unresolved or atomic_claims,
-                    past_queries=executed_queries,
-                    max_queries=3,
+                ref_qs = (
+                    self.formulator.formulate_refinement_queries(
+                        unresolved_atomic_claims=unresolved or atomic_claims,
+                        past_queries=executed_queries,
+                        max_queries=refine_cap,
+                    )
+                    if refine_cap > 0
+                    else []
                 )
+                tagged_queries.extend((ac_id, q, "REFINE") for ac_id, q in ref_qs)
 
-            if not queries_to_run:
+            if not tagged_queries:
                 break
 
-            # Filter valid queries within budget
-            valid_queries = []
-            for _ac_id, q_str in queries_to_run:
+            # Filter valid queries within budget without waiving blocked mandatory obligations
+            dispatched_queries: list[tuple[UUID, str, str]] = []
+            for ac_id, q_str, kind in tagged_queries:
                 if budget.can_consume_queries(1) and budget.queries_consumed < max_claim_queries:
                     executed_queries.append(q_str)
                     budget.record_query(1)
-                    valid_queries.append(q_str)
+                    dispatched_queries.append((ac_id, q_str, kind))
+                else:
+                    budget_exhausted_stop = True
+                    ob = atom_states_by_id.get(ac_id)
+                    if ob is not None:
+                        if kind == "COUNTEREVIDENCE":
+                            ob.counterevidence_status = ObligationStatus.BLOCKED_BY_BUDGET
+                        elif kind == "PRIMARY_SOURCE":
+                            ob.primary_source_status = ObligationStatus.BLOCKED_BY_BUDGET
 
-            if not valid_queries:
+            if not dispatched_queries:
                 break
+
+            valid_queries = [q_str for _, q_str, _ in dispatched_queries]
 
             yield {
                 "stage": "SEARCHING",
@@ -314,11 +413,26 @@ class ResearchGraphRunner:
             ]
             search_responses = await asyncio.gather(*search_tasks, return_exceptions=True)
 
-            # Collect unique items across all queries
+            # Collect unique items across all queries and record obligation outcomes
             items_to_fetch = []
-            for resp in search_responses:
-                if isinstance(resp, Exception) or not resp or not hasattr(resp, "results"):
+            for (ac_id, _q_str, kind), resp in zip(dispatched_queries, search_responses, strict=True):
+                ob = atom_states_by_id.get(ac_id)
+                if isinstance(resp, Exception) or resp is None or not hasattr(resp, "results"):
+                    has_operational_failure = True
+                    if ob is not None:
+                        if kind == "COUNTEREVIDENCE":
+                            ob.counterevidence_status = ObligationStatus.FAILED
+                        elif kind == "PRIMARY_SOURCE":
+                            ob.primary_source_status = ObligationStatus.FAILED
+                        ob.error_reason = f"Search failed: {resp}"
                     continue
+
+                if ob is not None:
+                    if kind == "COUNTEREVIDENCE":
+                        ob.counterevidence_status = ObligationStatus.SATISFIED
+                    elif kind == "PRIMARY_SOURCE":
+                        ob.primary_source_status = ObligationStatus.SATISFIED
+
                 for item in resp.results:
                     if item.url not in seen_urls:
                         seen_urls.add(item.url)
@@ -370,8 +484,12 @@ class ResearchGraphRunner:
             eval_results = await asyncio.gather(*assessment_tasks, return_exceptions=True)
 
             current_conflicts = []
-            for ac, eval_res in zip(atomic_claims, eval_results, strict=False):
+            for ac, eval_res in zip(atomic_claims, eval_results, strict=True):
+                ob = atom_states_by_id[ac.atomic_claim_id]
                 if isinstance(eval_res, Exception):
+                    has_operational_failure = True
+                    ob.execution_status = AtomExecutionStatus.FAILED
+                    ob.error_reason = str(eval_res)
                     logger.error("Error evaluating atomic claim", error=str(eval_res))
                     continue
                 if isinstance(eval_res, tuple) and len(eval_res) == 3:
@@ -379,6 +497,10 @@ class ResearchGraphRunner:
                     latest_evidence_states[ac.atomic_claim_id] = ev_state
                     latest_clusters_by_claim[ac.atomic_claim_id] = clusters
                     current_conflicts.extend(confs)
+                    ob.execution_status = AtomExecutionStatus.COMPLETED
+                else:
+                    has_operational_failure = True
+                    ob.execution_status = AtomExecutionStatus.FAILED
 
             state.unresolved_conflicts = current_conflicts
             state.provenance_clusters = [
@@ -390,6 +512,7 @@ class ResearchGraphRunner:
                 evidence_states=list(latest_evidence_states.values()),
                 conflicts=current_conflicts,
                 budget_tracker=budget,
+                atom_obligations=atom_states_by_id,
             )
             last_loop_decision = loop_decision
 
@@ -402,6 +525,20 @@ class ResearchGraphRunner:
 
             if loop_decision.decision == ResearchLoopDecision.TERMINATE:
                 break
+
+        # Mark any remaining pending mandatory obligations as BLOCKED_BY_BUDGET (never waived)
+        for ob in atom_states_by_id.values():
+            if ob.counterevidence_required and ob.counterevidence_status == ObligationStatus.PENDING:
+                ob.counterevidence_status = ObligationStatus.BLOCKED_BY_BUDGET
+            if ob.primary_source_required and ob.primary_source_status == ObligationStatus.PENDING:
+                ob.primary_source_status = ObligationStatus.BLOCKED_BY_BUDGET
+
+        state.unresolved_obligations_count = sum(
+            1 for ob in atom_states_by_id.values() if not ob.all_mandatory_satisfied
+        )
+        state.failed_atoms_count = sum(
+            1 for ob in atom_states_by_id.values() if ob.execution_status == AtomExecutionStatus.FAILED
+        )
 
         all_evidence: list[Evidence] = [
             ev
@@ -420,7 +557,8 @@ class ResearchGraphRunner:
 
         for ac in atomic_claims:
             ev_state_item = latest_evidence_states.get(ac.atomic_claim_id)
-            if ev_state_item is not None:
+            ob = atom_states_by_id[ac.atomic_claim_id]
+            if ev_state_item is not None and ob.all_mandatory_satisfied:
                 atomic_eval = self.atomic_evaluator.evaluate_atomic_claim(ev_state_item)
                 atomic_evaluations.append((ac, atomic_eval.verdict))
                 eval_confidences.append(atomic_eval.confidence)
@@ -477,15 +615,37 @@ class ResearchGraphRunner:
             e.evidence_id for e in all_evidence if "CONTRADICT" in e.relationship.value
         ]
 
+        adjudication_unavailable = any(
+            st.adjudication_required_but_unavailable for st in latest_evidence_states.values()
+        )
+        blocked_by_budget = budget_exhausted_stop or any(
+            ob.counterevidence_status == ObligationStatus.BLOCKED_BY_BUDGET
+            or (
+                ob.primary_source_required
+                and ob.primary_source_status == ObligationStatus.BLOCKED_BY_BUDGET
+            )
+            for ob in atom_states_by_id.values()
+        )
+        if has_operational_failure or state.failed_atoms_count > 0:
+            computed_stop_reason = ResearchStopReason.OPERATIONAL_FAILURE
+        elif adjudication_unavailable:
+            computed_stop_reason = ResearchStopReason.ADJUDICATION_UNAVAILABLE
+        elif blocked_by_budget and state.unresolved_obligations_count > 0:
+            computed_stop_reason = ResearchStopReason.BUDGET_EXHAUSTED
+        elif suff_result.is_sufficient and state.unresolved_obligations_count == 0:
+            computed_stop_reason = ResearchStopReason.SUFFICIENT_EVIDENCE
+        else:
+            computed_stop_reason = ResearchStopReason.EVALUATION_COMPLETE
+
+        state.stop_reason = computed_stop_reason
+
         final_verdict = VerdictDecision(
             verdict=agg_result.internal_verdict,
             public_label=agg_result.public_label,
             framing_concerns=agg_result.framing_concerns,
             confidence=calibrated_conf,
             evidence_sufficiency=suff_result.sufficiency_score,
-            stop_reason="SUFFICIENT_EVIDENCE"
-            if suff_result.is_sufficient
-            else "EVALUATION_COMPLETE",
+            stop_reason=computed_stop_reason.value,
             summary_text=summary,
             citations=citations,
             supporting_evidence_ids=supporting_ids,

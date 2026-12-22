@@ -279,7 +279,8 @@ async def test_fast_mode_executes_only_initial_pass_without_refinement(
     )
 
     assert state.current_iteration == 1
-    assert len(spy.queries) == 1
+    assert len(spy.queries) <= 2
+    assert not any("official documentation report" in q for q in spy.queries)
 
 
 @pytest.mark.asyncio
@@ -503,3 +504,155 @@ async def test_initial_iteration_runs_even_if_claim_analysis_is_slow(
 
     assert state.current_iteration == 1
     assert len(decision.citations) >= 1
+
+
+@pytest.mark.asyncio
+async def test_standard_mode_executes_counterevidence_before_termination(
+    unit_adjudicator: object,
+) -> None:
+    """Verify STANDARD mode never terminates after pass-1 support before counterevidence search completes."""
+
+    class HighSupportSearch(SearchProvider):
+        def __init__(self) -> None:
+            self.queries: list[str] = []
+
+        @property
+        def provider_name(self) -> str:
+            return "high_support_spy"
+
+        async def search(
+            self, query: str, max_results: int = 5, domain_filter: list[str] | None = None
+        ) -> SearchResponse:
+            self.queries.append(query)
+            return SearchResponse(
+                query=query,
+                provider_name=self.provider_name,
+                results=[
+                    SearchResultItem(
+                        url=f"https://example.org/doc/{len(self.queries)}",
+                        title="Report",
+                        snippet="City alpha built a solar plant in 2022.",
+                        provider_score=0.95,
+                    )
+                ],
+                latency_ms=1,
+                raw_results_count=1,
+            )
+
+    spy = HighSupportSearch()
+    runner = ResearchGraphRunner(
+        search_provider=spy,
+        document_fetcher=MockDocumentFetcher(
+            default_template="City alpha built a solar plant in 2022."
+        ),
+        evidence_engine=EvidenceAssessmentEngine(
+            reranker=MockRerankerModel(),
+            nli_model=MockNLIModel(),
+            adjudicator=unit_adjudicator,  # type: ignore[arg-type]
+        ),
+    )
+
+    decision, state = await runner.execute_research(
+        claim_text="City alpha built a solar plant in 2022.",
+        depth=ResearchDepth.STANDARD,
+    )
+
+    assert state.current_iteration >= 2
+    assert len(spy.queries) >= 2
+    assert any("fact check" in q.lower() or "debunk" in q.lower() for q in spy.queries[1:])
+    assert decision.verdict == InternalVerdict.SUPPORTED
+
+
+@pytest.mark.asyncio
+async def test_failed_provider_or_evaluation_never_converges_as_sufficient(
+    monkeypatch: pytest.MonkeyPatch,
+    unit_adjudicator: object,
+) -> None:
+    """Verify failed retrieval or atom evaluation errors block definitive verdicts and SUFFICIENT_EVIDENCE."""
+    import tathvyn.common.config as cfg_mod
+
+    monkeypatch.setattr(cfg_mod.get_settings(), "allow_mock_fallback", False)
+
+    class AlwaysFailingSearch(SearchProvider):
+        @property
+        def provider_name(self) -> str:
+            return "failing_provider"
+
+        async def search(
+            self, query: str, max_results: int = 5, domain_filter: list[str] | None = None
+        ) -> SearchResponse:
+            raise RuntimeError("Upstream search outage")
+
+    runner = ResearchGraphRunner(
+        search_provider=AlwaysFailingSearch(),
+        document_fetcher=MockDocumentFetcher(),
+        evidence_engine=EvidenceAssessmentEngine(
+            reranker=MockRerankerModel(),
+            nli_model=MockNLIModel(),
+            adjudicator=unit_adjudicator,  # type: ignore[arg-type]
+        ),
+    )
+
+    decision, state = await runner.execute_research(
+        claim_text="Omega bridge opened in 2024.",
+        depth=ResearchDepth.STANDARD,
+    )
+
+    assert decision.verdict == InternalVerdict.INSUFFICIENT_EVIDENCE
+    assert decision.stop_reason != "SUFFICIENT_EVIDENCE"
+    assert state.unresolved_obligations_count >= 1 or decision.stop_reason == "OPERATIONAL_FAILURE"
+
+
+@pytest.mark.asyncio
+async def test_budget_reserves_mandatory_counterevidence_for_multi_atom_claim(
+    unit_adjudicator: object,
+) -> None:
+    """Verify multi-atom STANDARD search reserves budget for mandatory counterevidence obligations."""
+
+    class MultiAtomSpySearch(SearchProvider):
+        def __init__(self) -> None:
+            self.queries: list[str] = []
+
+        @property
+        def provider_name(self) -> str:
+            return "multi_atom_spy"
+
+        async def search(
+            self, query: str, max_results: int = 5, domain_filter: list[str] | None = None
+        ) -> SearchResponse:
+            self.queries.append(query)
+            return SearchResponse(
+                query=query,
+                provider_name=self.provider_name,
+                results=[
+                    SearchResultItem(
+                        url=f"https://example.org/multi/{len(self.queries)}",
+                        title="Multi Doc",
+                        snippet="Delta city opened Library A in 2021 and Museum B opened in 2022.",
+                        provider_score=0.90,
+                    )
+                ],
+                latency_ms=1,
+                raw_results_count=1,
+            )
+
+    spy = MultiAtomSpySearch()
+    runner = ResearchGraphRunner(
+        search_provider=spy,
+        document_fetcher=MockDocumentFetcher(
+            default_template="Delta city opened Library A in 2021 and Museum B opened in 2022."
+        ),
+        evidence_engine=EvidenceAssessmentEngine(
+            reranker=MockRerankerModel(),
+            nli_model=MockNLIModel(),
+            adjudicator=unit_adjudicator,  # type: ignore[arg-type]
+        ),
+    )
+
+    await runner.execute_research(
+        claim_text="Delta city opened Library A in 2021; Delta city opened Museum B in 2022.",
+        depth=ResearchDepth.STANDARD,
+    )
+
+    counter_queries = [q for q in spy.queries if "fact check" in q.lower() or "debunk" in q.lower()]
+    assert len(counter_queries) >= 2

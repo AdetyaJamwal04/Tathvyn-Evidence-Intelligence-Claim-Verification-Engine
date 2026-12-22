@@ -240,6 +240,25 @@ class ResearchLoopDecision(StrEnum):
     TERMINATE = "TERMINATE"
     REFINE_SEARCH = "REFINE_SEARCH"
     RESOLVE_CONFLICT = "RESOLVE_CONFLICT"
+    SEARCH_CONTRADICTION = "SEARCH_CONTRADICTION"
+    SEARCH_PRIMARY = "SEARCH_PRIMARY"
+
+
+class ObligationStatus(StrEnum):
+    """Completion state for a mandatory verification search obligation."""
+
+    PENDING = "PENDING"
+    SATISFIED = "SATISFIED"
+    FAILED = "FAILED"
+    BLOCKED_BY_BUDGET = "BLOCKED_BY_BUDGET"
+
+
+class AtomExecutionStatus(StrEnum):
+    """Execution outcome for an individual atomic proposition assessment."""
+
+    PENDING = "PENDING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
 
 
 class ResearchObjective(StrEnum):
@@ -285,6 +304,9 @@ class ResearchStopReason(StrEnum):
     TIMEOUT = "TIMEOUT"
     SYSTEM_LIMIT = "SYSTEM_LIMIT"
     NO_RELEVANT_SOURCES = "NO_RELEVANT_SOURCES"
+    EVALUATION_COMPLETE = "EVALUATION_COMPLETE"
+    OPERATIONAL_FAILURE = "OPERATIONAL_FAILURE"
+    ADJUDICATION_UNAVAILABLE = "ADJUDICATION_UNAVAILABLE"
 
 
 class ResearchStateStatus(StrEnum):

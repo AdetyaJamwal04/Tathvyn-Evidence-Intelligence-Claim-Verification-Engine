@@ -9,6 +9,7 @@ from uuid import UUID
 
 from tathvyn.claims.entity_extractor import extract_named_entities
 from tathvyn.claims.temporal_extractor import extract_temporal_constraints
+from tathvyn.common.enums import ClaimType
 from tathvyn.common.models.claim import AtomicClaim
 from tathvyn.common.models.conflict import Conflict
 
@@ -96,6 +97,94 @@ class QueryFormulator:
 
             queries.append((ac.atomic_claim_id, query_str.strip()))
         return queries
+
+    _PRIMARY_CLAIM_TYPES = frozenset({
+        ClaimType.SCIENTIFIC,
+        ClaimType.MEDICAL,
+        ClaimType.LEGAL,
+        ClaimType.FINANCIAL,
+    })
+
+    def _core_keywords(self, text: str, max_words: int = 7) -> str:
+        """Extract clean search keywords stripping leading punctuation and common stopwords."""
+        cleaned = re.sub(r"[^\w\s\-\.\$₹€£%]", "", text)
+        keywords = [
+            w for w in cleaned.split()
+            if len(w) > 2 and w.lower() not in self._QUERY_STOPWORDS
+        ]
+        return " ".join(keywords[:max_words]).strip() or text.strip().rstrip(".")
+
+    def _matching_primary_domain(self, text: str) -> str | None:
+        """Return mapped institutional domain when entity keyword appears at a word boundary."""
+        text_lower = text.lower()
+        for entity_keyword, primary_domain in _ENTITY_PRIMARY_DOMAIN_MAP.items():
+            # Require uppercase 'WHO' or full name to avoid false matches on pronoun 'who'
+            if entity_keyword == "who":
+                if re.search(r"\bWHO\b", text) or "world health organization" in text_lower:
+                    return primary_domain
+                continue
+            if re.search(rf"\b{re.escape(entity_keyword)}\b", text_lower):
+                return primary_domain
+        return None
+
+    def requires_primary_source(
+        self,
+        atomic_claim: AtomicClaim,
+        claim_types: set[ClaimType] | None = None,
+    ) -> bool:
+        """Return True when institutional, official, or technical primary sources are warranted."""
+        if self._matching_primary_domain(atomic_claim.text) is not None:
+            return True
+        return bool(claim_types and (claim_types & self._PRIMARY_CLAIM_TYPES))
+
+    def formulate_counterevidence_queries(
+        self,
+        atomic_claims: list[AtomicClaim],
+        past_queries: list[str],
+        max_queries: int = 3,
+    ) -> list[tuple[UUID, str]]:
+        """Generate mandatory counterevidence/fact-check queries for verifiable atoms."""
+        counter_queries: list[tuple[UUID, str]] = []
+        seen = {q.lower() for q in past_queries}
+
+        for ac in atomic_claims:
+            if len(counter_queries) >= max_queries:
+                break
+            core = self._core_keywords(ac.text, max_words=7)
+            for suffix in ("fact check debunked", "criticism dispute evidence"):
+                candidate = f"{core} {suffix}".strip()
+                if candidate.lower() not in seen:
+                    counter_queries.append((ac.atomic_claim_id, candidate))
+                    seen.add(candidate.lower())
+                    break
+
+        return counter_queries
+
+    def formulate_primary_source_queries(
+        self,
+        atomic_claims: list[AtomicClaim],
+        past_queries: list[str],
+        max_queries: int = 3,
+    ) -> list[tuple[UUID, str]]:
+        """Generate mandatory primary-authority queries for institutional or technical atoms."""
+        primary_queries: list[tuple[UUID, str]] = []
+        seen = {q.lower() for q in past_queries}
+
+        for ac in atomic_claims:
+            if len(primary_queries) >= max_queries:
+                break
+            core = self._core_keywords(ac.text, max_words=6)
+            domain = self._matching_primary_domain(ac.text)
+            candidate = (
+                f"{core} site:{domain}"
+                if domain is not None
+                else f"{core} official report primary record"
+            )
+            if candidate.lower() not in seen:
+                primary_queries.append((ac.atomic_claim_id, candidate))
+                seen.add(candidate.lower())
+
+        return primary_queries
 
     def formulate_refinement_queries(
         self,

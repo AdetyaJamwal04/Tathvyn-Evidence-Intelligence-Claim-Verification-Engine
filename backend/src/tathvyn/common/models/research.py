@@ -79,5 +79,7 @@ class ResearchState(BaseModel):
     budget: ResearchBudget = Field(default_factory=ResearchBudget)
     budget_consumed: BudgetConsumption = Field(default_factory=BudgetConsumption)
     stop_reason: ResearchStopReason | None = None
+    unresolved_obligations_count: int = 0
+    failed_atoms_count: int = 0
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
