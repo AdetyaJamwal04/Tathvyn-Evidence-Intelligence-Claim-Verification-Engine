@@ -8,7 +8,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111+-009688.svg)](https://fastapi.tiangolo.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Tathvyn** (*truth / factual reality*) is an enterprise-grade, evidence-intelligence platform for automated, calibrated, and audit-traceable claim verification. It decomposes natural language claims into verifiable atomic propositions, autonomously retrieves multi-source authoritative web evidence, validates quantitative and causal assertions, evaluates bidirectional semantic stances with local cross-encoders (DeBERTa NLI), and synthesizes calibrated epistemic verdicts.
+**Tathvyn** (*truth / factual reality*) is an evidence-intelligence platform for automated, calibrated, and audit-traceable claim verification. Under **Option A+** ([ADR-001](docs/adr/ADR-001-option-a-plus-epistemic-architecture.md)), it decomposes natural language claims into AST-structured atomic propositions, retrieves multi-source evidence via BM25 + dense RRF fusion, runs deterministic unit/temporal/provenance validators alongside lightweight local CPU transformers (`cross-encoder/nli-distilroberta-base`, `cross-encoder/ms-marco-MiniLM-L-6-v2`, `BAAI/bge-small-en-v1.5`), routes uncertain/high-risk evidence to bounded batched `gemini-2.5-flash` contextual adjudication, and fails closed (`INSUFFICIENT_EVIDENCE / UNVERIFIED`) whenever required adjudication or full-text provenance is unavailable.
 
 ---
 
@@ -48,7 +48,7 @@ Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/
 │   │   ├── claims/            # Normalization, clause decomposition, entity extraction
 │   │   ├── common/            # Canonical enums, Pydantic schemas, settings
 │   │   ├── evidence/          # Evidence assessment, numerical validation, conflict detection
-│   │   ├── models/            # DeBERTa-v3 NLI, MS-MARCO CrossEncoder reranker
+│   │   ├── models/            # Local CPU NLI (nli-distilroberta-base), MiniLM reranker, BGE embeddings, Gemini client
 │   │   ├── orchestration/     # Adaptive research graph, query formulator
 │   │   ├── retrieval/         # Multi-source resilient web search
 │   │   │   ├── providers/     # Search providers
@@ -59,7 +59,8 @@ Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/
 │   │   │   │   └── manager.py                # Multi-tier provider fallback manager
 │   │   │   ├── segmenter.py   # Overlapping sentence passage extraction
 │   │   │   └── security.py    # SSRF protection & IP validation
-│   │   ├── storage/           # Multi-tiered Redis & high-speed memory cache
+│   │   ├── application/       # Unified idempotent verification service across sync, SSE, worker, CLI
+│   │   ├── storage/           # Case/policy-versioned Redis & in-memory cache (ephemeral fallback)
 │   │   └── verdict/           # Epistemic aggregation, Brier calibration, grounded explainer
 │   ├── scripts/               # CLI verification & evaluation benchmark runners
 │   ├── tests/                 # Automated test suite & 50-claim seed benchmark
@@ -91,11 +92,12 @@ Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/
 3. **Deterministic Numerical & Date Gating**:
    - Separates calendar years (1800-2099) and alphanumeric model identifiers from quantitative metrics, preventing false numerical contradictions.
 
-4. **Local Neural Cross-Encoders**:
-   - Pre-cached container weights for `cross-encoder/ms-marco-MiniLM-L-6-v2` (semantic relevance reranking) and `cross-encoder/nli-distilroberta-base` (directional entailment/contradiction classification).
+4. **Hybrid Local Screening + Bounded Gemini Adjudication**:
+   - Pre-cached container weights (`1,179.7 MB` Peak RSS, `10.56s` CPU cold start) for `BAAI/bge-small-en-v1.5` (dense hybrid RRF), `cross-encoder/ms-marco-MiniLM-L-6-v2` (reranking), and `cross-encoder/nli-distilroberta-base` (directional NLI with `0.15` dominance margin).
+   - `RiskRouter` routes candidate non-neutral & high-risk passages to batched `gemini-2.5-flash` contextual adjudication (SVO role alignment, attribution, modality, metric binding) with fail-closed `ADJUDICATION_UNAVAILABLE` gating.
 
-5. **Contradiction-Grounded Epistemic Refutation**:
-   - Refutes fabricated claims (e.g., fictitious military strikes or celebrity death hoaxes) when authoritative multi-source retrieval finds direct contradiction, while safely abstaining (`INSUFFICIENT_EVIDENCE` / `UNVERIFIABLE`) when evidence is absent.
+5. **Symmetric Epistemic Gates & Fail-Closed Refutation**:
+   - Applies symmetric `FULL_TEXT_EXTRACT` provenance, cluster-saturated weighting, and `0.55 / 1.5x` thresholds identically to `SUPPORTED` and `REFUTED`, abstaining cleanly (`INSUFFICIENT_EVIDENCE`) on missing primary checks, provider errors, or invalid API credentials.
 
 6. **Two-Tier Graceful Fallback System**:
    - **Static Edge Gateway (`404.html`)**: Edge fallback hosted on Firebase CDN with automatic and interactive live health diagnostics pinging `/api/v1/health`.
@@ -192,33 +194,19 @@ firebase deploy --only hosting
 
 ---
 
-## 📊 Verification Performance & Accuracy
+## 📊 Option A+ Verification Performance & Benchmark Summary
 
-### Automated 50-Claim Gold Benchmark Results
+See **[`backend/reports/option_a_plus_final_report.md`](backend/reports/option_a_plus_final_report.md)** for full paired baseline vs. Option A+ results, measured RSS/cold-start telemetry, and the `F01–F37` traceability register (historical [`benchmark_report_v1.md`](backend/reports/benchmark_report_v1.md) & [`baseline_adversarial_v1.md`](backend/reports/baseline_adversarial_v1.md) preserved unchanged).
 
-| Metric | Measured Value | Production Target | Status |
-| :--- | :--- | :--- | :---: |
-| **Overall Accuracy** | **76.0%** | $\ge 85.0\%$ | ⚠️ **IN REVIEW** |
-| **Macro-F1 Score** | **76.1%** | $\ge 80.0\%$ | ⚠️ **IN REVIEW** |
-| **Expected Calibration Error (ECE)** | **0.2133** | $\le 0.0800$ | ⚠️ **IN REVIEW** |
-| **Brier Calibration Score** | **0.2324** | $\le 0.1500$ | ⚠️ **IN REVIEW** |
+| Track / Dataset | Measured Outcome | Epistemic Safety / Notes |
+| :--- | :--- | :--- |
+| **Offline Unit + Security + Parity (`tests/unit/`)** | **`262` passed (`0` failed)** | Includes `409` idempotency mismatch, `asyncio.shield`, cluster saturation, SSRF, prompt isolation |
+| **Track B Canonical Replay (`test_replay_eval.py`)** | **`12/12` adversarial traps passed (`0/12` forbidden)** | Validates adjudicated integration wiring (`REPLAY_STUB` — not live Gemini inference) |
+| **Track C Adversarial Fail-Closed (`ADV12`)** | **`0/12` forbidden hits (`0.0%` selective risk)** | Eliminates all `8/12` pre-remediation baseline disasters |
+| **Track D Frozen Holdout (`HOLD10`)** | **`9/10` pass, `HOLD-009` `BLOCKED`** | `HOLD-009` skipped transparently due to invalid runtime `GEMINI_API_KEY` (`400 API_KEY_INVALID`) |
+| **Track E Live Canary (`rahul gandhi killed narendra modi`)** | **Tavily live (`$0.009966`) -> `INSUFFICIENT_EVIDENCE`** | Fails closed safely (`ADJUDICATION_UNAVAILABLE`); never emits pre-remediation false `LIKELY TRUE` |
 
-#### Per-Verdict Epistemic Class Performance
-- **`SUPPORTED`**: 73.7% Precision | 100.0% Recall | **84.9% F1** (14 claims)
-- **`REFUTED`**: 73.3% Precision | 64.7% Recall | **68.8% F1** (17 claims)
-- **`PARTIALLY_SUPPORTED`**: 100.0% Precision | 33.3% Recall | **50.0% F1** (9 claims)
-- **`INSUFFICIENT_EVIDENCE`**: 62.5% Precision | 100.0% Recall | **76.9% F1** (5 claims)
-- **`UNVERIFIABLE`**: 100.0% Precision | 100.0% Recall | **100.0% F1** (5 claims)
-
-### Real-World & Adversarial Claim Archetypes
-
-| Claim Archetype | Example Claim | Verdict | Calibrated Confidence | Evidence Sufficiency | Verified Sources |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| **Death Hoax Refutation** | *"Rahul Gandhi is dead"* | **LIKELY FALSE** (`REFUTED`) | **89.9%** | 100.0% | NDTV, Encyclopaedia Britannica, Wikipedia |
-| **Fabricated Event** | *"Narendra Modi ordered a nuclear strike on Karachi killing 3609 people."* | **LIKELY FALSE** (`REFUTED`) | **84.0%** | 100.0% | Reuters, BBC News, The Hindu |
-| **Historical Milestone** | *"Chandrayaan-3 landed on the moon in August 2023."* | **EVALUATED** | **—** | 100.0% | ISRO Official, Wikipedia, ANI News |
-| **Compound Factual** | *"India is the world's most populous nation and its economy is the fastest growing among major economies."* | **LIKELY TRUE** (`SUPPORTED`) | **88.5%** | 100.0% | World Bank, IMF, UN Population Division |
-| **Mixed / Partially False** | *"Chandrayaan-3 landed on the Moon in August 2023 and discovered an alien city."* | **LIKELY FALSE** (`REFUTED`) | **89.5%** | 100.0% | ISRO Mission Logs, Nature Astronomy |
+*Note:* Async jobs and idempotency keys operate in `ephemeral_memory` / `in_process` scope unless an external Redis instance is configured (`GET /api/v1/health` exposes `persistence_mode`). Durable PostgreSQL + pgvector persistence remains deferred to v2 per [ADR-001](docs/adr/ADR-001-option-a-plus-epistemic-architecture.md).
 
 ---
 

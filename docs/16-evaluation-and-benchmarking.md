@@ -1,5 +1,7 @@
 # Tathvyn — Evaluation and Benchmarking
 
+> **Option A+ Separated 5-Track Protocol (Implemented 2026-12-23):** Tathvyn strictly separates (A) mocked contract tests (`tests/unit/`), (B) recorded-response replay integration (`tests/eval/test_replay_eval.py`), (C) real local+hybrid model adversarial reproduction (`tests/eval/test_adversarial_repro.py`), (D) frozen unseen holdout evaluation (`tests/eval/test_holdout_once.py`), and (E) opt-in capped live retrieval smoke (`@pytest.mark.live_eval`). Metrics track `brier_correctness`, `brier_multiclass`, `selective_risk`, `coverage`, and `operational_error_count` separately. Live Gemini reasoning is never declared passed from mocks/replay — credential or quota blocks are reported as `BLOCKED`. See [`backend/reports/option_a_plus_final_report.md`](../backend/reports/option_a_plus_final_report.md).
+
 ## 1. Purpose
 
 Evaluation is not a final testing phase of Tathvyn.

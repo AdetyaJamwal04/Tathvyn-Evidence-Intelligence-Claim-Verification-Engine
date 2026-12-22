@@ -434,19 +434,23 @@ class ResearchGraphRunner:
                     continue
 
                 prov_name = getattr(resp, "provider_name", "")
-                if "+" in prov_name and not prov_name.endswith("_cached"):
-                    extra_calls = prov_name.count("+")
+                if not prov_name.endswith("_cached") and prov_name not in (
+                    "mock_search",
+                    "benchmark_static",
+                    "fixture_adversarial",
+                    "fixture_holdout",
+                    "replay_eval_search",
+                ):
+                    extra_calls = 1 + prov_name.count("+")
+                    query_usd = extra_calls * get_settings().tavily_usd_per_search
                     res_id = budget.try_reserve(
-                        queries=extra_calls,
-                        estimated_usd=extra_calls * get_settings().tavily_usd_per_search,
+                        queries=max(0, prov_name.count("+")),
+                        estimated_usd=query_usd,
                         provider=prov_name,
-                        kind="parallel_search_fanout",
+                        kind="search_execution",
                     )
                     if res_id is not None:
-                        budget.settle_reservation(
-                            res_id,
-                            actual_usd=extra_calls * get_settings().tavily_usd_per_search,
-                        )
+                        budget.settle_reservation(res_id, actual_usd=query_usd)
 
                 if ob is not None:
                     if kind == "COUNTEREVIDENCE":

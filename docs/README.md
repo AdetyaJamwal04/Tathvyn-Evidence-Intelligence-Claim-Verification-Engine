@@ -3,13 +3,16 @@
 Welcome to the comprehensive architecture and design specification for **Tathvyn**, an evidence-grounded claim verification platform designed for automated, calibrated, and auditable fact verification.
 
 
-> **Monorepo Notice**: The implementation codebase is organized into [frontend/](../frontend/) (Node.js/React/Vite) and [backend/](../backend/) (Python/FastAPI/DeBERTa).
+> **Monorepo Notice**: The implementation codebase is organized into [frontend/](../frontend/) (Node.js/React/Vite) and [backend/](../backend/) (Python/FastAPI/Option A+ Hybrid Epistemic Engine).
 
 ---
 
 ## 1. Documentation Index & Map
 
-The documentation is organized into three major tiers: **Foundations & Canonical Standards (00-05)**, **Core Subsystem Specifications (06-17)**, and **Production & Scale Engineering (18-26)**, along with the **Production GCP Runbook**.
+The documentation covers Foundations (00-05), Core Subsystems (06-17), Production & Operations (18-26), Architecture Decision Records (`docs/adr/`), and Versioned Benchmark Reports (`backend/reports/`).
+
+* **[ADR-001: Option A+ Epistemic Architecture & Deferred v2 Infrastructure](adr/ADR-001-option-a-plus-epistemic-architecture.md)**
+* **[Option A+ Final Evaluation & Traceability Report](../backend/reports/option_a_plus_final_report.md)** *(preserving historical [`benchmark_report_v1.md`](../backend/reports/benchmark_report_v1.md) & [`baseline_adversarial_v1.md`](../backend/reports/baseline_adversarial_v1.md))*
 
 ```text
 docs/
@@ -95,5 +98,5 @@ Across the entire codebase and documentation, Tathvyn enforces five non-negotiab
 1. **Retrieval is Not Verification**: Finding articles that repeat a claim is not proof. The system requires independent primary corroboration.
 2. **Epistemic Honesty**: If the evidence is incomplete or ambiguous, output `UNVERIFIED` or `INSUFFICIENT_EVIDENCE` — never hallucinate certainty.
 3. **Traceability**: Every conclusion, proposition status, and confidence score maps directly to extracted evidence passages and canonical citations.
-4. **Decoupled Sufficiency**: High confidence in low evidence is epistemically invalid. Sufficiency ($Q_{	ext{suff}}$) gates whether a verdict can be pronounced.
+4. **Decoupled Sufficiency & Abstention**: High confidence in low evidence is epistemically invalid. Evidence sufficiency ($Q_{\text{suff}}$) gates whether a definitive verdict can be pronounced, while `confidence` reflects selected-verdict confidence (or abstention certainty via `abstention_confidence` when unverified).
 5. **Deterministic Primacy**: Precise numbers, dates, currency scales, and institutional provenance are audited by deterministic algorithms rather than relying solely on LLM temperature.

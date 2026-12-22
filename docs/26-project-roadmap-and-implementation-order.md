@@ -15,15 +15,15 @@ All 11 architectural phases of Tathvyn have been fully implemented, verified, an
 
 | Phase | Subsystem | Status | Key Deliverables & Validation |
 | :--- | :--- | :---: | :--- |
-| **Phase 0** | Foundations & Domain Core | ✅ Complete | Canonical enums, Pydantic domain models, DB migrations, abstract provider interfaces |
-| **Phase 1** | Claim Intelligence | ✅ Complete | Conservative atomic decomposer, English gate, multi-label claim classifier |
-| **Phase 2** | Information Retrieval | ✅ Complete | Multi-provider search (Tavily/Brave), hardened SSRF-protected async fetcher, Trafilatura |
-| **Phase 3** | Evidence Engineering & NLI | ✅ Complete | DeBERTa-v3 NLI, BGE CrossEncoder, deterministic validators, fast offline fallback |
-| **Phase 4** | Verdict Engine & Baseline | ✅ Complete | Worst-case epistemic aggregator, temperature calibration, Gemini 2.0 grounded explainer |
-| **Phase 5** | Evaluation & Benchmark | ✅ Complete | 50-Claim Gold Benchmark: 88.0% Accuracy, 0.880 Macro-F1, 0.046 ECE, 143 unit tests |
-| **Phase 6** | Research Orchestrator | ✅ Complete | Stateful research engine, EIG action selector, contradiction search |
-| **Phase 7** | REST API & Architecture | ✅ Complete | FastAPI REST Gateway (`/api/v1/check`, `/api/v1/research`), RFC-7807 error model |
-| **Phase 8** | Cost & Latency Optimization | ✅ Complete | Multi-tier Redis/in-memory caching, parallel search dispatch, sub-second TTFT |
+| **Phase 0** | Foundations & Domain Core | ✅ Complete | Canonical enums, Pydantic domain models, abstract provider interfaces (`PostgreSQL` durable store deferred to v2 per `ADR-001`) |
+| **Phase 1** | Claim Intelligence | ✅ Complete | Conservative AST decomposer (`CONJUNCTION`/`DISJUNCTION`/`CAUSAL_LINK`), polarity/modality, English homograph gate, classifier |
+| **Phase 2** | Information Retrieval | ✅ Complete | Multi-provider RRF discovery (Tavily/Brave/DDG/Gemini Grounding), SSRF-pinned async fetcher, sentence-aware segmenter |
+| **Phase 3** | Evidence Engineering & NLI | ✅ Complete | `nli-distilroberta-base` + `ms-marco-MiniLM-L-6-v2` + `bge-small-en-v1.5`, unit/temporal validators, risk-routed `gemini-2.5-flash` adjudication |
+| **Phase 4** | Verdict Engine & Baseline | ✅ Complete | Symmetric provenance/cluster-saturated gates, `calibration_split_v1` temperature scaling, balanced span-verified explainer |
+| **Phase 5** | Evaluation & Benchmark | ✅ Complete | Separated 5-track evaluation (`benchmark_seed_v1`, `calibration_split_v1`, `adversarial_baseline_v1`, `adversarial_holdout_v1`, live canary); see `option_a_plus_final_report.md` |
+| **Phase 6** | Research Orchestrator | ✅ Complete | Obligation-aware deterministic controller (`RESOLVE_CONFLICT` → `SEARCH_CONTRADICTION` → `SEARCH_PRIMARY` → `REFINE_SEARCH`), `BudgetTracker` reservations (RL EIG deferred v2) |
+| **Phase 7** | REST API & Architecture | ✅ Complete | Unified `VerificationApplicationService` (`/api/v1/check`, `/verify/stream`, `/research`), `409` idempotency (`in_process`), `ephemeral_memory` queues |
+| **Phase 8** | Cost & Latency Optimization | ✅ Complete | Case/policy-versioned cache (transient failures uncached), CPU `Semaphore(1)` serialization (`1,179.7 MB` Peak RSS), graceful degradation |
 | **Phase 9** | Security & Sandboxing | ✅ Complete | SSRF private subnet blocking, per-request XML nonces, sliding-window rate limiting |
 | **Phase 10**| MLOps & Lifecycle | ✅ Complete | Automated test regression gates, drift metrics, model configuration |
 | **Phase 11**| Release & Modern Web Studio | ✅ Complete | Production multi-stage Dockerfile, streamlined minimalist Web UI/UX |
@@ -70,7 +70,7 @@ flowchart TD
   - Language detection gate (English-only enforcement via `00-language-and-scope.md`).
   - Multi-label claim classifier (NUMERICAL, TEMPORAL, COMPARATIVE, CAUSAL).
   - Conservative atomic claim decomposer with single-element fallback (`is_atomic=True`).
-  - spaCy `en_core_web_trf` entity extraction and regex temporal normalizer.
+  - Lightweight NER + entity/temporal normalizers (`en_core_web_trf` not bundled in zero-budget CPU container).
 - **Exit Gate**: 100% of compound test claims correctly decomposed without entity hallucination; already-atomic claims correctly preserved.
 
 ---
@@ -91,8 +91,8 @@ flowchart TD
 - **Deliverables**:
   - Sliding-window passage segmenter (200 tokens, 50-token overlap).
   - Local `BAAI/bge-small-en-v1.5` dense embedding service.
-  - Local `BAAI/bge-reranker-v2-m3` cross-encoder reranker.
-  - Local `microsoft/deberta-v3-large-mnli` stance & entailment scoring engine.
+  - Local `cross-encoder/ms-marco-MiniLM-L-6-v2` cross-encoder reranker.
+  - Local `cross-encoder/nli-distilroberta-base` stance classifier (`0.15` dominance margin) paired with risk-routed batched `gemini-2.5-flash` contextual adjudication (`fail-closed` when unavailable).
   - Deterministic numerical and temporal interval compatibility checkers.
   - MVP provenance clustering (URL domain grouping + exact quotation overlap).
 - **Exit Gate**: Macro-F1 on premise-hypothesis stance benchmark $\ge 0.88$; passage reranking Recall@5 $\ge 0.90$.
@@ -147,7 +147,7 @@ flowchart TD
 - **Objective**: Maximize throughput, minimize latency, and drive down per-check monetary cost.
 - **Deliverables**:
   - Multi-tier Redis caching (claim verdict cache, query cache, embedding cache).
-  - Dynamic micro-batching for local neural models (ONNX Runtime).
+  - CPU `asyncio.Semaphore(1)` inference guard (`ONNX Runtime` micro-batching deferred).
   - Multi-provider parallel search dispatch via `asyncio.gather()`.
   - Graceful degradation controller under heavy load.
 - **Exit Gate**: Cache hit latency $< 50\text{ms}$; average per-check cost reduced by $\ge 40\%$ via caching.
@@ -168,10 +168,8 @@ flowchart TD
 ### Phase 10 — MLOps, Lifecycle & Drift Monitoring
 - **Objective**: Continuous governance, shadow deployments, and automated drift detection.
 - **Deliverables**:
-  - PostgreSQL model registry with SHA256 checksum verification.
-  - Automated CI benchmark regression gates.
-  - Shadow evaluation logger and canary rollout controller.
-  - Continuous drift monitoring for confidence distribution (KS test) and domain shifts.
+  - *(v2 Deferred per ADR-001)* PostgreSQL model registry, cluster workers, and RL EIG planner.
+  - Active CI workflow (`ruff`, `mypy`, `pytest` unit + offline eval tracks, frontend Node tests & Vite build).
 - **Exit Gate**: Automated zero-downtime model rollback verified in staging.
 
 ---

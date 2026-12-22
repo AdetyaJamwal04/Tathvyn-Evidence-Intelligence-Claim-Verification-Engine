@@ -1,7 +1,9 @@
 """Transformer Natural Language Inference (NLI) Stance Classifier.
 
 Evaluates directional empirical/logical stance (premise -> hypothesis) between an
-evidence passage and an atomic claim using the configured HuggingFace NLI model.
+evidence passage and an atomic claim using a lightweight CPU HuggingFace cross-encoder
+(default `cross-encoder/nli-distilroberta-base`), returning fail-closed neutral scores
+with explicit probability dominance margins and token truncation metadata.
 """
 
 import asyncio
