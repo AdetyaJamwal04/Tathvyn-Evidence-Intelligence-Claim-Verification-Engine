@@ -69,7 +69,10 @@ async def test_sync_check_unverifiable_opinion() -> None:
         data = response.json()
         assert data["verdict"] == "UNVERIFIABLE"
         assert data["public_label"] == "UNVERIFIABLE"
-        assert data["confidence"] == 1.0
+        assert data["evidence_sufficiency"] == 0.0
+        assert data["sufficiency_applicable"] is False
+        assert data["abstention_confidence"] is not None
+        assert 0.50 <= data["confidence"] <= 0.92
 
 
 @pytest.mark.asyncio

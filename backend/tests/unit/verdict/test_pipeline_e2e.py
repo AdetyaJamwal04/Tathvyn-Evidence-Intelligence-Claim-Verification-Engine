@@ -51,5 +51,8 @@ async def test_pipeline_e2e_unverifiable_opinion() -> None:
 
     assert decision.verdict == InternalVerdict.UNVERIFIABLE
     assert decision.public_label == PublicVerdict.UNVERIFIABLE
-    assert decision.confidence == 1.0
+    assert decision.evidence_sufficiency == 0.0
+    assert decision.sufficiency_applicable is False
+    assert decision.abstention_confidence is not None
+    assert 0.50 <= decision.confidence <= 0.92
     assert decision.stop_reason == "UNVERIFIABLE"

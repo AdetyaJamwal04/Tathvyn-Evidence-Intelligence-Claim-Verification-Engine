@@ -57,6 +57,10 @@ class ClaimVerificationResponse(BaseModel):
     public_label: PublicVerdict
     confidence: float
     evidence_sufficiency: float
+    sufficiency_applicable: bool = True
+    abstention_confidence: float | None = None
+    confidence_target: str = "SELECTED_VERDICT_CORRECTNESS"
+    calibration_version: str = "v1-cal18"
     framing_concerns: bool
     stop_reason: str
     summary_text: str

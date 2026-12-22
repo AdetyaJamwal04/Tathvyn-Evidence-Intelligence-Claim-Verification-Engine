@@ -222,12 +222,17 @@ class ResearchGraphRunner:
                 citations=unverifiable_citations,
                 rationale=analysis.verifiability_reasoning,
             )
+            unv_conf = self.calibrator.calibrate_unverifiable()
             decision = VerdictDecision(
                 verdict=InternalVerdict.UNVERIFIABLE,
                 public_label=PublicVerdict.UNVERIFIABLE,
                 framing_concerns=False,
-                confidence=1.0,
-                evidence_sufficiency=1.0,
+                confidence=unv_conf,
+                evidence_sufficiency=0.0,
+                sufficiency_applicable=False,
+                abstention_confidence=unv_conf,
+                confidence_target=self.calibrator.confidence_target,
+                calibration_version=self.calibrator.calibration_version,
                 stop_reason="UNVERIFIABLE",
                 summary_text=summary,
                 citations=unverifiable_citations,
@@ -610,24 +615,38 @@ class ResearchGraphRunner:
         # Dynamic raw confidence based on atomic evaluations
         raw_conf = sum(eval_confidences) / len(eval_confidences) if eval_confidences else 0.50
 
-        is_refuted = (agg_result.internal_verdict == InternalVerdict.REFUTED)
-
         avg_source_quality = (
             sum(e.source_quality_score for e in all_evidence) / len(all_evidence)
             if all_evidence
-            else 0.80
+            else 0.65
         )
         has_temporal_discrepancy = any(
             not st.temporal_validity for st in latest_evidence_states.values()
         )
-        calibrated_conf = self.calibrator.calibrate(
-            raw_confidence=raw_conf,
-            sufficiency_score=suff_result.sufficiency_score,
-            has_temporal_discrepancy=has_temporal_discrepancy,
-            has_unresolved_conflict=len(current_conflicts) > 0,
-            is_negative_evidence_refuted=is_refuted,
-            source_quality_score=avg_source_quality,
-        )
+        reported_sufficiency = suff_result.sufficiency_score
+        sufficiency_applicable = True
+        abstention_cert: float | None = None
+
+        if agg_result.internal_verdict == InternalVerdict.UNVERIFIABLE:
+            calibrated_conf = self.calibrator.calibrate_unverifiable()
+            abstention_cert = calibrated_conf
+            reported_sufficiency = 0.0
+            sufficiency_applicable = False
+        elif agg_result.internal_verdict == InternalVerdict.INSUFFICIENT_EVIDENCE:
+            raw_uncertainty = 1.0 - min(0.90, max(eval_confidences, default=0.30))
+            calibrated_conf, abstention_cert = self.calibrator.calibrate_abstention(
+                evidence_sufficiency=suff_result.sufficiency_score,
+                raw_uncertainty=raw_uncertainty,
+                has_operational_failure=has_operational_failure or state.failed_atoms_count > 0,
+            )
+        else:
+            calibrated_conf = self.calibrator.calibrate(
+                raw_confidence=raw_conf,
+                sufficiency_score=suff_result.sufficiency_score,
+                has_temporal_discrepancy=has_temporal_discrepancy,
+                has_unresolved_conflict=len(current_conflicts) > 0,
+                source_quality_score=avg_source_quality,
+            )
 
         citations = self.explainer.build_citations(
             evidence_items=all_evidence,
@@ -677,7 +696,11 @@ class ResearchGraphRunner:
             public_label=agg_result.public_label,
             framing_concerns=agg_result.framing_concerns,
             confidence=calibrated_conf,
-            evidence_sufficiency=suff_result.sufficiency_score,
+            evidence_sufficiency=reported_sufficiency,
+            sufficiency_applicable=sufficiency_applicable,
+            abstention_confidence=abstention_cert,
+            confidence_target=self.calibrator.confidence_target,
+            calibration_version=self.calibrator.calibration_version,
             stop_reason=computed_stop_reason.value,
             summary_text=summary,
             citations=citations,
