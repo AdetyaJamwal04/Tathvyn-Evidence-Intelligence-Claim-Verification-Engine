@@ -78,6 +78,15 @@ class Settings(BaseSettings):
     reranker_model_name: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     nli_model_name: str = "cross-encoder/nli-distilroberta-base"
 
+    # Hybrid Inference & Retrieval Feature Flags
+    enable_gemini_adjudication: bool = True
+    enable_dense_fusion: bool = True
+
+    # Conservative External API Cost Rates (USD) for Pre-Call Budget Reservations
+    gemini_input_usd_per_1m: float = 0.30
+    gemini_output_usd_per_1m: float = 2.50
+    tavily_usd_per_search: float = 0.004
+
     # Verification Budget & Latency Default Caps
     default_max_search_queries: int = 12
     default_max_cost_usd: float = 0.05
