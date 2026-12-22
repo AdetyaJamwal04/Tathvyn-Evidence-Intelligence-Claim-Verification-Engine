@@ -148,14 +148,18 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     async def _warmup() -> None:
         try:
-            from tathvyn.models.nli import DeBERTaNLIModel
+            from tathvyn.models.nli import DeBERTaNLIModel, probe_nli_model
             from tathvyn.models.reranker import BGERerankerModel
 
             nli = DeBERTaNLIModel()
             await nli.predict_batch([("Warmup premise.", "Warmup hypothesis.")])
             reranker = BGERerankerModel()
             await reranker.rerank("Warmup query", [("p1", "Warmup passage")])
-            logger.info("ML models successfully warmed up in background")
+            status = await asyncio.to_thread(probe_nli_model)
+            if status.get("fallback"):
+                logger.warning("ML model warmup completed in DEGRADED fallback state", nli=status)
+            else:
+                logger.info("ML models successfully warmed up in background", nli=status)
         except Exception as e:
             logger.warning("Model background warmup skipped or failed", error=str(e))
 

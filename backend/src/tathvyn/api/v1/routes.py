@@ -342,7 +342,7 @@ async def readiness_check() -> ReadinessCheckResponse:
         redis_info = {"available": False, "error": str(e)}
 
     nli_status = probe_nli_model()
-    is_ready = bool(nli_status.get("nli_model"))
+    is_ready = (nli_status.get("status") == "READY") and not bool(nli_status.get("fallback"))
 
     return ReadinessCheckResponse(
         status="ready" if is_ready else "degraded",
