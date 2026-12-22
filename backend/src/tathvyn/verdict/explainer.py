@@ -18,6 +18,7 @@ from tathvyn.common.enums import (
 from tathvyn.common.models.evidence import Evidence
 from tathvyn.common.models.source import Document, Passage
 from tathvyn.common.models.verdict import Citation
+from tathvyn.evidence.provenance import evaluate_source_authority
 
 
 class GroundedExplanationBuilder:
@@ -64,13 +65,14 @@ class GroundedExplanationBuilder:
             else:
                 assess_status = CitationAssessmentStatus.UNVERIFIED.value
 
+            authority = evaluate_source_authority(url=url, domain=domain)
             citations.append(
                 Citation(
                     citation_id=idx,
                     source_name=title,
                     domain=domain,
                     url=url,
-                    authority_class="PRIMARY" if any(p in domain for p in ("isro.gov.in", "nasa.gov", "pib.gov.in", ".gov")) else "SECONDARY",
+                    authority_class=authority.authority_class.value,
                     evidence_origin=ev.passage_origin.value,
                     assessment_status=assess_status,
                     publication_date=doc.published_at if doc else None,

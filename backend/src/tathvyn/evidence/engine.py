@@ -17,8 +17,7 @@ from tathvyn.common.models.source import Document, Passage
 from tathvyn.evidence.conflict_detector import ConflictDetector
 from tathvyn.evidence.provenance import (
     ProvenanceClusterer,
-    _extract_domain,
-    is_low_authority_domain,
+    evaluate_source_authority,
 )
 from tathvyn.evidence.validators.numerical_validator import validate_numerical_consistency
 from tathvyn.evidence.validators.temporal_validator import validate_temporal_alignment
@@ -28,62 +27,13 @@ from tathvyn.models.nli import DeBERTaNLIModel
 from tathvyn.models.reranker import BGERerankerModel
 from tathvyn.retrieval.fusion import fuse_passages_hybrid_rrf
 
-# Domain-authority quality score mapping
-_DOMAIN_QUALITY_MAP: dict[str, float] = {
-    # Tier 1: Official government & institutional sources
-    "isro.gov.in": 0.97,
-    "nasa.gov": 0.97,
-    "jpl.nasa.gov": 0.97,
-    "esa.int": 0.95,
-    "pib.gov.in": 0.95,
-    "rbi.org.in": 0.95,
-    "sansad.in": 0.93,
-    "whitehouse.gov": 0.95,
-    "federalreserve.gov": 0.95,
-    "who.int": 0.95,
-    "cdc.gov": 0.95,
-    "fda.gov": 0.93,
-    "nih.gov": 0.95,
-    ".gov": 0.92,
-    ".gov.in": 0.92,
-    "cnsa.gov.cn": 0.90,
-    # Tier 2: Authoritative news & research
-    "reuters.com": 0.88,
-    "bbc.com": 0.87,
-    "bbc.co.uk": 0.87,
-    "apnews.com": 0.88,
-    "thehindu.com": 0.85,
-    "ndtv.com": 0.82,
-    "hindustantimes.com": 0.81,
-    "indianexpress.com": 0.83,
-    "timesofindia.indiatimes.com": 0.81,
-    "nature.com": 0.92,
-    "science.org": 0.92,
-    "pubmed.ncbi.nlm.nih.gov": 0.93,
-    "arxiv.org": 0.85,
-    "scholar.google.com": 0.83,
-    "wikipedia.org": 0.72,
-}
 
-
-def _get_source_quality_score(doc: Document | None) -> float:
-    """Derive a quality score [0.72, 0.97] from the document's domain."""
+def _get_source_quality_score(doc: Document | None, claim_text: str = "") -> float:
+    """Derive claim-relative quality score from the unified source authority evaluator."""
     if doc is None:
-        return 0.75
+        return 0.50
     url = getattr(doc, "canonical_url", None) or getattr(doc, "url", "") or ""
-    domain = _extract_domain(url).split(":")[0]
-    if domain == "unknown":
-        return 0.75
-    if is_low_authority_domain(url):
-        return 0.30
-    # Exact match
-    if domain in _DOMAIN_QUALITY_MAP:
-        return _DOMAIN_QUALITY_MAP[domain]
-    # Suffix match (e.g. any .gov or .gov.in)
-    for suffix, score in _DOMAIN_QUALITY_MAP.items():
-        if suffix.startswith(".") and domain.endswith(suffix):
-            return score
-    return 0.75  # Default for unrecognized sources
+    return evaluate_source_authority(url=url, claim_text=claim_text).quality_score
 
 logger = get_logger("evidence_engine")
 
@@ -329,7 +279,7 @@ class EvidenceAssessmentEngine:
                 relevance_score=max(0.0, min(1.0, float(item.relevance_score))),
                 entailment_score=entailment_prob,
                 contradiction_score=contradiction_prob,
-                source_quality_score=_get_source_quality_score(doc),
+                source_quality_score=_get_source_quality_score(doc, atomic_claim.text),
                 independence_score=1.0,
                 temporal_validity_status=temp_val.status,
                 numerical_validation_status=num_val.validation_status,
