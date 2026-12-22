@@ -6,6 +6,7 @@ from tathvyn.common.enums import (
     AtomicClaimVerdict,
     ClaimVerifiability,
     InternalVerdict,
+    LogicalOperator,
     Materiality,
     PublicVerdict,
 )
@@ -64,3 +65,31 @@ def test_all_insufficient_with_docs_retrieved_remains_insufficient_evidence() ->
     )
     assert multi_res.internal_verdict == InternalVerdict.INSUFFICIENT_EVIDENCE
     assert multi_res.public_label == PublicVerdict.UNVERIFIED
+
+
+def test_disjunction_truncation_and_operational_abstention_semantics() -> None:
+    """Verify AST DISJUNCTION, decomposition truncation guard, and operational failure abstention."""
+    aggregator = ParentVerdictAggregator()
+    ac1 = AtomicClaim(claim_id=uuid4(), text="Option A happened", materiality=Materiality.CRITICAL)
+    ac2 = AtomicClaim(claim_id=uuid4(), text="Option B happened", materiality=Materiality.MATERIAL)
+
+    disj_res = aggregator.aggregate_verdicts(
+        [(ac1, AtomicClaimVerdict.SUPPORTED), (ac2, AtomicClaimVerdict.REFUTED)],
+        logical_operator=LogicalOperator.DISJUNCTION,
+    )
+    assert disj_res.internal_verdict == InternalVerdict.SUPPORTED
+    assert disj_res.framing_concerns is True
+
+    trunc_res = aggregator.aggregate_verdicts(
+        [(ac1, AtomicClaimVerdict.SUPPORTED), (ac2, AtomicClaimVerdict.SUPPORTED)],
+        logical_operator=LogicalOperator.CONJUNCTION,
+        decomposition_truncated=True,
+    )
+    assert trunc_res.internal_verdict == InternalVerdict.PARTIALLY_SUPPORTED
+    assert trunc_res.framing_concerns is True
+
+    adj_unavail_res = aggregator.aggregate_verdicts(
+        [(ac1, AtomicClaimVerdict.SUPPORTED), (ac2, AtomicClaimVerdict.INSUFFICIENT)],
+        stop_reason_override="ADJUDICATION_UNAVAILABLE",
+    )
+    assert adj_unavail_res.internal_verdict == InternalVerdict.INSUFFICIENT_EVIDENCE

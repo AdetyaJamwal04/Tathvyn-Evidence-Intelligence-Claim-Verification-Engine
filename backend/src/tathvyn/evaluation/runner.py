@@ -81,8 +81,13 @@ class BenchmarkRunner:
                 "General commentary without specific corroborating or contradicting evidence."
             ]
 
+        explicit_urls = claim_item.get("passage_urls")
         for idx, passage in enumerate(clean_passages, start=1):
-            url = f"https://example.org/article/{idx}"
+            url = (
+                str(explicit_urls[idx - 1])
+                if isinstance(explicit_urls, list) and idx - 1 < len(explicit_urls)
+                else f"https://en.wikipedia.org/wiki/Reference_{idx}"
+            )
             custom_urls_map[url] = passage
             search_items.append(
                 SearchResultItem(

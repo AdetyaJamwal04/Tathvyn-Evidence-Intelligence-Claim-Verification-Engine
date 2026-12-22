@@ -45,7 +45,7 @@ from tathvyn.retrieval.fetcher import HTTPDocumentFetcher
 from tathvyn.retrieval.interfaces import DocumentFetcher, SearchProvider, SearchResultItem
 from tathvyn.retrieval.providers.manager import SearchProviderManager
 from tathvyn.retrieval.segmenter import segment_document_text
-from tathvyn.verdict.aggregator import ParentVerdictAggregator
+from tathvyn.verdict.aggregator import ParentAggregationResult, ParentVerdictAggregator
 from tathvyn.verdict.atomic_evaluator import AtomicClaimVerdictEvaluator
 from tathvyn.verdict.calibrator import ConfidenceCalibrator
 from tathvyn.verdict.explainer import GroundedExplanationBuilder
@@ -566,13 +566,46 @@ class ResearchGraphRunner:
                 atomic_evaluations.append((ac, AtomicClaimVerdict.INSUFFICIENT))
                 eval_confidences.append(0.30)
 
+        adjudication_unavailable = any(
+            st.adjudication_required_but_unavailable for st in latest_evidence_states.values()
+        )
+        blocked_by_budget = budget_exhausted_stop or any(
+            ob.counterevidence_status == ObligationStatus.BLOCKED_BY_BUDGET
+            or (
+                ob.primary_source_required
+                and ob.primary_source_status == ObligationStatus.BLOCKED_BY_BUDGET
+            )
+            for ob in atom_states_by_id.values()
+        )
+        if has_operational_failure or state.failed_atoms_count > 0:
+            preliminary_abstention: str | None = ResearchStopReason.OPERATIONAL_FAILURE.value
+        elif adjudication_unavailable:
+            preliminary_abstention = ResearchStopReason.ADJUDICATION_UNAVAILABLE.value
+        elif blocked_by_budget and state.unresolved_obligations_count > 0:
+            preliminary_abstention = ResearchStopReason.BUDGET_EXHAUSTED.value
+        else:
+            preliminary_abstention = None
+
         agg_result = self.aggregator.aggregate_verdicts(
             atomic_evaluations=atomic_evaluations,
             claim_verifiability=claim.verifiability,
             docs_retrieved=len(docs_by_id),
+            logical_operator=claim.logical_operator,
+            decomposition_truncated=claim.decomposition_truncated,
+            stop_reason_override=preliminary_abstention,
         )
 
         suff_result = calculate_evidence_sufficiency(all_evidence)
+        if (
+            agg_result.internal_verdict in (InternalVerdict.SUPPORTED, InternalVerdict.REFUTED)
+            and not suff_result.is_sufficient
+        ):
+            agg_result = ParentAggregationResult(
+                internal_verdict=InternalVerdict.INSUFFICIENT_EVIDENCE,
+                public_label=PublicVerdict.UNVERIFIED,
+                framing_concerns=agg_result.framing_concerns,
+                rationale=f"Evidence sufficiency gate blocked definitive verdict: {suff_result.reason}",
+            )
 
         # Dynamic raw confidence based on atomic evaluations
         raw_conf = sum(eval_confidences) / len(eval_confidences) if eval_confidences else 0.50

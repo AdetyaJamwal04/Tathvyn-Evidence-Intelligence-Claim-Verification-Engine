@@ -18,7 +18,15 @@ async def test_sync_check_claim_fast_mode(unit_adjudicator: object) -> None:
     # Inject deterministic mock engine into app state
     search_mock = MockSearchProvider()
     fetch_mock = MockDocumentFetcher(
-        default_template="The speed of light in vacuum is exactly 299,792,458 meters per second."
+        custom_content_by_url={
+            "https://example.org/article/1": (
+                "CODATA archive: the speed of light in vacuum is 299,792,458 meters per second."
+            ),
+            "https://example.net/article/2": (
+                "Bureau of standards states light travels in vacuum at 299,792,458 meters per second."
+            ),
+        },
+        default_template="The speed of light in vacuum is exactly 299,792,458 meters per second.",
     )
     ev_engine = EvidenceAssessmentEngine(
         reranker=MockRerankerModel(),

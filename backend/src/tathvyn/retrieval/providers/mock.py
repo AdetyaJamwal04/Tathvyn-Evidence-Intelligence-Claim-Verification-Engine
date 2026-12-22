@@ -27,11 +27,18 @@ class MockSearchProvider(SearchProvider):
         max_results: int = 5,
         domain_filter: list[str] | None = None,
     ) -> SearchResponse:
+        _mock_domains = (
+            "example.org",
+            "example.net",
+            "mock-press-3.org",
+            "mock-press-4.org",
+            "mock-press-5.org",
+        )
         results = self.predefined_results.get(
             query,
             [
                 SearchResultItem(
-                    url=f"https://example.org/article/{i}",
+                    url=f"https://{_mock_domains[(i - 1) % len(_mock_domains)]}/article/{i}",
                     title=f"Authoritative Report {i} regarding {query}",
                     snippet=f"Official publication confirming that {query}",
                     provider_score=0.95 - (i * 0.1),

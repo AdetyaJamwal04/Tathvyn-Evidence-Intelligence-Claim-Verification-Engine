@@ -40,7 +40,15 @@ async def test_research_graph_fast_mode(unit_adjudicator: object) -> None:
     """Verify FAST mode completes verification with zero iterative loops."""
     search_mock = MockSearchProvider()
     fetch_mock = MockDocumentFetcher(
-        default_template="The speed of light in vacuum is exactly 299,792,458 meters per second by international definition."
+        custom_content_by_url={
+            "https://example.org/article/1": (
+                "Physics codata archive: the speed of light in vacuum is 299,792,458 meters per second."
+            ),
+            "https://example.net/article/2": (
+                "Metrology bureau standard states light travels through vacuum at 299,792,458 meters per second."
+            ),
+        },
+        default_template="The speed of light in vacuum is exactly 299,792,458 meters per second by international definition.",
     )
     reranker_mock = MockRerankerModel()
     nli_mock = MockNLIModel()
@@ -72,7 +80,15 @@ async def test_adaptive_research_engine_verify(unit_adjudicator: object) -> None
     """Verify AdaptiveResearchEngine high-level interface."""
     search_mock = MockSearchProvider()
     fetch_mock = MockDocumentFetcher(
-        default_template="Alexander Fleming discovered penicillin in 1928 at St. Mary's Hospital."
+        custom_content_by_url={
+            "https://example.org/article/1": (
+                "Medical history archive confirms Alexander Fleming discovered penicillin in 1928."
+            ),
+            "https://example.net/article/2": (
+                "London laboratory logs record that Fleming identified penicillin in September 1928 at St. Mary's Hospital."
+            ),
+        },
+        default_template="Alexander Fleming discovered penicillin in 1928 at St. Mary's Hospital.",
     )
     reranker_mock = MockRerankerModel()
     nli_mock = MockNLIModel()
@@ -529,7 +545,7 @@ async def test_standard_mode_executes_counterevidence_before_termination(
                 provider_name=self.provider_name,
                 results=[
                     SearchResultItem(
-                        url=f"https://example.org/doc/{len(self.queries)}",
+                        url=f"https://www.reuters.com/doc/{len(self.queries)}",
                         title="Report",
                         snippet="City alpha built a solar plant in 2022.",
                         provider_score=0.95,
