@@ -4,28 +4,39 @@ Coordinates passage reranking, NLI stance scoring, numerical/temporal validation
 provenance clustering, and conflict detection into an EvidenceState object.
 """
 
+from __future__ import annotations
+
 import re
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from tathvyn.common.enums import EvidenceRelationship
+from tathvyn.common.enums import ClaimComplexity, ClaimType, EvidenceRelationship
 from tathvyn.common.logging import get_logger
 from tathvyn.common.models.claim import AtomicClaim
 from tathvyn.common.models.conflict import Conflict
 from tathvyn.common.models.evidence import Evidence, EvidenceState
 from tathvyn.common.models.provenance import ProvenanceGroup
 from tathvyn.common.models.source import Document, Passage
+from tathvyn.evidence.adjudicator import (
+    AdjudicationStatus,
+    GeminiEvidenceAdjudicator,
+)
 from tathvyn.evidence.conflict_detector import ConflictDetector
 from tathvyn.evidence.provenance import (
     ProvenanceClusterer,
     evaluate_source_authority,
 )
+from tathvyn.evidence.risk_router import CandidateForRouting, RiskRouter
 from tathvyn.evidence.validators.numerical_validator import validate_numerical_consistency
 from tathvyn.evidence.validators.temporal_validator import validate_temporal_alignment
 from tathvyn.models.embedding import BGEEmbeddingModel
-from tathvyn.models.interfaces import EmbeddingModel, NLIModel, RerankerModel
+from tathvyn.models.interfaces import EmbeddingModel, NLIModel, RerankerModel, StanceScoreResult
 from tathvyn.models.nli import DeBERTaNLIModel
 from tathvyn.models.reranker import BGERerankerModel
 from tathvyn.retrieval.fusion import fuse_passages_hybrid_rrf
+
+if TYPE_CHECKING:
+    from tathvyn.orchestration.budget import BudgetTracker
 
 
 def _get_source_quality_score(doc: Document | None, claim_text: str = "") -> float:
@@ -86,10 +97,14 @@ class EvidenceAssessmentEngine:
         reranker: RerankerModel | None = None,
         nli_model: NLIModel | None = None,
         embedding_model: EmbeddingModel | None = None,
+        adjudicator: GeminiEvidenceAdjudicator | None = None,
+        risk_router: RiskRouter | None = None,
     ) -> None:
         self.reranker = reranker or BGERerankerModel()
         self.nli_model = nli_model or DeBERTaNLIModel()
         self.embedding_model = embedding_model or BGEEmbeddingModel()
+        self.adjudicator = adjudicator or GeminiEvidenceAdjudicator()
+        self.risk_router = risk_router or RiskRouter()
         self.provenance_clusterer = ProvenanceClusterer()
         self.conflict_detector = ConflictDetector()
 
@@ -99,6 +114,9 @@ class EvidenceAssessmentEngine:
         passages: list[Passage],
         documents_by_id: dict[UUID, Document],
         top_k: int = 5,
+        claim_complexity: ClaimComplexity = ClaimComplexity.MODERATE,
+        claim_types: set[ClaimType] | None = None,
+        budget: BudgetTracker | None = None,
     ) -> tuple[EvidenceState, list[ProvenanceGroup], list[Conflict]]:
         """Evaluate raw candidate passages against an atomic claim proposition.
 
@@ -150,21 +168,97 @@ class EvidenceAssessmentEngine:
         ]
         stances = await self.nli_model.predict_batch(pairs)
 
+        # Precompute symbolic constraints and route risky/high-relevance batches
+        precomputed: list[tuple[Any, Passage, Document | None, StanceScoreResult, Any, Any, str]] = []
+        routing_candidates: list[CandidateForRouting] = []
+        adj_input: list[tuple[Passage, Document | None, StanceScoreResult, str]] = []
+
         for item, stance in zip(reranked_items, stances, strict=False):
             p_uuid = UUID(item.passage_id)
             passage = passages_by_id[p_uuid]
             doc = documents_by_id.get(passage.document_id)
-
-            # Numerical & Temporal Deterministic Validation
             num_val = validate_numerical_consistency(atomic_claim.text, passage.text)
             temp_val = validate_temporal_alignment(
                 claim_text=atomic_claim.text,
                 evidence_text=passage.text,
                 evidence_published_year=doc.published_at.year if doc and doc.published_at else None,
             )
+            sym_hint = f"num={num_val.validation_status}(bound={num_val.is_entity_metric_bound}),temp={temp_val.status}(superseded={temp_val.superseded})"
+            precomputed.append((item, passage, doc, stance, num_val, temp_val, sym_hint))
+            routing_candidates.append(
+                CandidateForRouting(
+                    passage=passage,
+                    stance=stance,
+                    relevance_score=max(0.0, min(1.0, float(item.relevance_score))),
+                    numerical_status=num_val.validation_status,
+                    temporal_status=temp_val.status,
+                )
+            )
+            adj_input.append((passage, doc, stance, sym_hint))
+
+        routing_decision = self.risk_router.assess(
+            atomic_claim=atomic_claim,
+            candidates=routing_candidates,
+            claim_complexity=claim_complexity,
+            claim_types=claim_types,
+        )
+
+        adjudication_status = AdjudicationStatus.SKIPPED_LOW_RISK
+        adjudication_required_but_unavailable = False
+        adjudications_by_pid = {}
+        if routing_decision.needs_adjudication:
+            adj_result = await self.adjudicator.adjudicate_batch(
+                atomic_claim=atomic_claim,
+                candidates=adj_input,
+                budget=budget,
+            )
+            adjudication_status = adj_result.status
+            if adj_result.status == AdjudicationStatus.ADJUDICATED:
+                adjudications_by_pid = adj_result.judgments_by_passage_id
+            else:
+                adjudication_required_but_unavailable = True
+                logger.warning(
+                    "adjudication_unavailable_excluding_unadjudicated_evidence",
+                    atomic_claim_id=str(atomic_claim.atomic_claim_id),
+                    status=adj_result.status.value,
+                    reason=adj_result.reason,
+                )
+
+        for item, passage, doc, stance, num_val, temp_val, _ in precomputed:
+            entailment_prob = stance.entailment_prob
+            contradiction_prob = stance.contradiction_prob
+            relationship = stance.relationship
+            adjudicated_flag = False
+            cited_quote: str | None = None
+
+            if routing_decision.needs_adjudication:
+                if adjudication_required_but_unavailable or passage.passage_id not in adjudications_by_pid:
+                    # Amendment 3: Exclude ALL unadjudicated evidence from definitive scoring
+                    relationship = EvidenceRelationship.NEUTRAL
+                    entailment_prob = 0.0
+                    contradiction_prob = 0.0
+                else:
+                    judged = adjudications_by_pid[passage.passage_id]
+                    relationship = judged.relationship
+                    adjudicated_flag = True
+                    cited_quote = judged.cited_quote or None
+                    if relationship in (
+                        EvidenceRelationship.SUPPORTS,
+                        EvidenceRelationship.PARTIALLY_SUPPORTS,
+                    ):
+                        entailment_prob = max(entailment_prob, 0.85)
+                        contradiction_prob = min(contradiction_prob, 0.05)
+                    elif relationship in (
+                        EvidenceRelationship.CONTRADICTS,
+                        EvidenceRelationship.PARTIALLY_CONTRADICTS,
+                    ):
+                        contradiction_prob = max(contradiction_prob, 0.85)
+                        entailment_prob = min(entailment_prob, 0.05)
+                    else:
+                        entailment_prob = min(entailment_prob, 0.25)
+                        contradiction_prob = min(contradiction_prob, 0.25)
 
             # Entity/topic relevance gate: ignore generic words so off-topic passages cannot contradict
-            relationship = stance.relationship
             topic_terms = [w.lower() for w in atomic_claim.entities if len(w) >= 3]
             if not topic_terms:
                 topic_terms = [
@@ -197,9 +291,6 @@ class EvidenceAssessmentEngine:
             mentions_core_topic = not topic_terms or any(kw in passage_lower for kw in topic_terms)
             if relationship in (EvidenceRelationship.CONTRADICTS, EvidenceRelationship.PARTIALLY_CONTRADICTS) and not mentions_core_topic:
                 relationship = EvidenceRelationship.NEUTRAL
-
-            entailment_prob = stance.entailment_prob
-            contradiction_prob = stance.contradiction_prob
 
             # Downgrade multi-option trivia/MCQ or pipe-table snippets so distractor cells cannot corroborate claims
             if (
@@ -251,7 +342,8 @@ class EvidenceAssessmentEngine:
                         contradiction_prob = max(0.82, entailment_prob)
                         entailment_prob = 0.05
                     elif (
-                        relationship == EvidenceRelationship.NEUTRAL
+                        not adjudication_required_but_unavailable
+                        and relationship == EvidenceRelationship.NEUTRAL
                         and num_val.discrepancy_ratio >= 0.50
                         and mentions_core_topic
                         and float(item.relevance_score) >= 0.30
@@ -283,6 +375,8 @@ class EvidenceAssessmentEngine:
                 independence_score=1.0,
                 temporal_validity_status=temp_val.status,
                 numerical_validation_status=num_val.validation_status,
+                adjudicated=adjudicated_flag,
+                cited_quote=cited_quote,
             )
             evidence_items.append(ev)
 
@@ -340,6 +434,8 @@ class EvidenceAssessmentEngine:
                 e.temporal_validity_status != "TEMPORAL_DISCREPANCY" for e in updated_evidence
             ),
             unresolved_conflict=len(conflicts) > 0,
+            adjudication_status=adjudication_status.value,
+            adjudication_required_but_unavailable=adjudication_required_but_unavailable,
         )
 
         logger.info(

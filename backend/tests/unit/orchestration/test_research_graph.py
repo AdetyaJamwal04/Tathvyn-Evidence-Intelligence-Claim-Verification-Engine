@@ -36,7 +36,7 @@ from tathvyn.verdict.atomic_evaluator import (
 
 
 @pytest.mark.asyncio
-async def test_research_graph_fast_mode() -> None:
+async def test_research_graph_fast_mode(unit_adjudicator: object) -> None:
     """Verify FAST mode completes verification with zero iterative loops."""
     search_mock = MockSearchProvider()
     fetch_mock = MockDocumentFetcher(
@@ -44,7 +44,11 @@ async def test_research_graph_fast_mode() -> None:
     )
     reranker_mock = MockRerankerModel()
     nli_mock = MockNLIModel()
-    ev_engine = EvidenceAssessmentEngine(reranker=reranker_mock, nli_model=nli_mock)
+    ev_engine = EvidenceAssessmentEngine(
+        reranker=reranker_mock,
+        nli_model=nli_mock,
+        adjudicator=unit_adjudicator,  # type: ignore[arg-type]
+    )
 
     runner = ResearchGraphRunner(
         search_provider=search_mock,
@@ -64,7 +68,7 @@ async def test_research_graph_fast_mode() -> None:
 
 
 @pytest.mark.asyncio
-async def test_adaptive_research_engine_verify() -> None:
+async def test_adaptive_research_engine_verify(unit_adjudicator: object) -> None:
     """Verify AdaptiveResearchEngine high-level interface."""
     search_mock = MockSearchProvider()
     fetch_mock = MockDocumentFetcher(
@@ -72,7 +76,11 @@ async def test_adaptive_research_engine_verify() -> None:
     )
     reranker_mock = MockRerankerModel()
     nli_mock = MockNLIModel()
-    ev_engine = EvidenceAssessmentEngine(reranker=reranker_mock, nli_model=nli_mock)
+    ev_engine = EvidenceAssessmentEngine(
+        reranker=reranker_mock,
+        nli_model=nli_mock,
+        adjudicator=unit_adjudicator,  # type: ignore[arg-type]
+    )
 
     engine = AdaptiveResearchEngine(
         search_provider=search_mock,
@@ -91,7 +99,7 @@ async def test_adaptive_research_engine_verify() -> None:
 
 
 @pytest.mark.asyncio
-async def test_research_graph_uses_injected_search_provider() -> None:
+async def test_research_graph_uses_injected_search_provider(unit_adjudicator: object) -> None:
     """Verify ResearchGraphRunner delegates queries to an injected SearchProvider."""
 
     class SpySearchProvider(SearchProvider):
@@ -129,7 +137,9 @@ async def test_research_graph_uses_injected_search_provider() -> None:
         default_template="NASA Perseverance rover landed on Mars in February 2021."
     )
     ev_engine = EvidenceAssessmentEngine(
-        reranker=MockRerankerModel(), nli_model=MockNLIModel()
+        reranker=MockRerankerModel(),
+        nli_model=MockNLIModel(),
+        adjudicator=unit_adjudicator,  # type: ignore[arg-type]
     )
     runner = ResearchGraphRunner(
         search_provider=spy,
@@ -147,7 +157,7 @@ async def test_research_graph_uses_injected_search_provider() -> None:
 
 
 @pytest.mark.asyncio
-async def test_multi_iteration_does_not_duplicate_evidence() -> None:
+async def test_multi_iteration_does_not_duplicate_evidence(unit_adjudicator: object) -> None:
     """Verify multi-round loops do not double-count iteration-1 passages into all_evidence."""
 
     class LowRelReranker(RerankerModel):
@@ -195,7 +205,9 @@ async def test_multi_iteration_does_not_duplicate_evidence() -> None:
         search_provider=TwoPassSearch(),
         document_fetcher=MockDocumentFetcher(default_template="Unique claim beta-991 verified."),
         evidence_engine=EvidenceAssessmentEngine(
-            reranker=LowRelReranker(), nli_model=MockNLIModel()
+            reranker=LowRelReranker(),
+            nli_model=MockNLIModel(),
+            adjudicator=unit_adjudicator,  # type: ignore[arg-type]
         ),
     )
 
@@ -209,7 +221,9 @@ async def test_multi_iteration_does_not_duplicate_evidence() -> None:
 
 
 @pytest.mark.asyncio
-async def test_fast_mode_executes_only_initial_pass_without_refinement() -> None:
+async def test_fast_mode_executes_only_initial_pass_without_refinement(
+    unit_adjudicator: object,
+) -> None:
     """Verify FAST mode runs exactly one initial pass and never dispatches refinement queries."""
 
     class LowRelReranker(RerankerModel):
@@ -253,7 +267,9 @@ async def test_fast_mode_executes_only_initial_pass_without_refinement() -> None
         search_provider=spy,
         document_fetcher=MockDocumentFetcher(default_template="Fast mode test claim theta-42."),
         evidence_engine=EvidenceAssessmentEngine(
-            reranker=LowRelReranker(), nli_model=MockNLIModel()
+            reranker=LowRelReranker(),
+            nli_model=MockNLIModel(),
+            adjudicator=unit_adjudicator,  # type: ignore[arg-type]
         ),
     )
 
@@ -267,7 +283,7 @@ async def test_fast_mode_executes_only_initial_pass_without_refinement() -> None
 
 
 @pytest.mark.asyncio
-async def test_conflict_resolution_queries_dispatched_on_conflict() -> None:
+async def test_conflict_resolution_queries_dispatched_on_conflict(unit_adjudicator: object) -> None:
     """Verify RESOLVE_CONFLICT triggers conflict resolution queries on iteration 2."""
 
     class SplitNLI(NLIModel):
@@ -335,7 +351,9 @@ async def test_conflict_resolution_queries_dispatched_on_conflict() -> None:
         search_provider=spy,
         document_fetcher=fetcher,
         evidence_engine=EvidenceAssessmentEngine(
-            reranker=MockRerankerModel(), nli_model=SplitNLI()
+            reranker=MockRerankerModel(),
+            nli_model=SplitNLI(),
+            adjudicator=unit_adjudicator,  # type: ignore[arg-type]
         ),
     )
 
@@ -383,7 +401,9 @@ async def test_raw_confidence_not_artificially_floored() -> None:
 
 
 @pytest.mark.asyncio
-async def test_document_published_at_preserved_and_temporal_discrepancy_penalized() -> None:
+async def test_document_published_at_preserved_and_temporal_discrepancy_penalized(
+    unit_adjudicator: object,
+) -> None:
     """Verify FetchedContent.published_at propagates to Document and triggers temporal penalty."""
 
     class DatedFetcher(DocumentFetcher):
@@ -401,7 +421,9 @@ async def test_document_published_at_preserved_and_temporal_discrepancy_penalize
         search_provider=MockSearchProvider(),
         document_fetcher=DatedFetcher(),
         evidence_engine=EvidenceAssessmentEngine(
-            reranker=MockRerankerModel(), nli_model=MockNLIModel()
+            reranker=MockRerankerModel(),
+            nli_model=MockNLIModel(),
+            adjudicator=unit_adjudicator,  # type: ignore[arg-type]
         ),
     )
 
@@ -425,7 +447,9 @@ async def test_document_published_at_preserved_and_temporal_discrepancy_penalize
         search_provider=MockSearchProvider(),
         document_fetcher=UndatedFetcher(),
         evidence_engine=EvidenceAssessmentEngine(
-            reranker=MockRerankerModel(), nli_model=MockNLIModel()
+            reranker=MockRerankerModel(),
+            nli_model=MockNLIModel(),
+            adjudicator=unit_adjudicator,  # type: ignore[arg-type]
         ),
     )
     decision_undated, _ = await runner_undated.execute_research(
@@ -439,6 +463,7 @@ async def test_document_published_at_preserved_and_temporal_discrepancy_penalize
 @pytest.mark.asyncio
 async def test_initial_iteration_runs_even_if_claim_analysis_is_slow(
     monkeypatch: pytest.MonkeyPatch,
+    unit_adjudicator: object,
 ) -> None:
     """Verify slow cold-start claim analysis does not exhaust search budget before iteration 1."""
     import tathvyn.orchestration.budget as budget_mod
@@ -456,7 +481,9 @@ async def test_initial_iteration_runs_even_if_claim_analysis_is_slow(
             default_template="The Pacific Ocean is the largest ocean on Earth."
         ),
         evidence_engine=EvidenceAssessmentEngine(
-            reranker=MockRerankerModel(), nli_model=MockNLIModel()
+            reranker=MockRerankerModel(),
+            nli_model=MockNLIModel(),
+            adjudicator=unit_adjudicator,  # type: ignore[arg-type]
         ),
     )
     orig_analyze = runner.claims_pipeline.analyze

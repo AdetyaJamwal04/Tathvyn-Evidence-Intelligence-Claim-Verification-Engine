@@ -354,12 +354,16 @@ class ResearchGraphRunner:
             all_passages = list(passages_by_id.values())
             budget.record_tokens(new_tokens)
             eval_top_k = 5 if depth == ResearchDepth.FAST else (8 if depth == ResearchDepth.DEEP else 6)
+            claim_types_set = {claim.primary_type, *claim.secondary_types}
             assessment_tasks = [
                 self.evidence_engine.evaluate_atomic_claim_evidence(
                     atomic_claim=ac,
                     passages=all_passages,
                     documents_by_id=docs_by_id,
                     top_k=eval_top_k,
+                    claim_complexity=claim.complexity,
+                    claim_types=claim_types_set,
+                    budget=budget,
                 )
                 for ac in atomic_claims
             ]

@@ -7,17 +7,22 @@ import pytest
 from tathvyn.common.enums import EvidenceRelationship
 from tathvyn.common.models.claim import AtomicClaim
 from tathvyn.common.models.source import Document, Passage
+from tathvyn.evidence.adjudicator import AdjudicationStatus
 from tathvyn.evidence.engine import EvidenceAssessmentEngine
 from tathvyn.models.interfaces import NLIModel, StanceScoreResult
 from tathvyn.models.mock import MockNLIModel, MockRerankerModel
 
 
 @pytest.mark.asyncio
-async def test_evidence_engine_evaluation_flow() -> None:
+async def test_evidence_engine_evaluation_flow(unit_adjudicator: object) -> None:
     """Verify evidence engine reranks, evaluates stance, clusters, and returns EvidenceState."""
     reranker = MockRerankerModel()
     nli = MockNLIModel(default_relationship=EvidenceRelationship.SUPPORTS)
-    engine = EvidenceAssessmentEngine(reranker=reranker, nli_model=nli)
+    engine = EvidenceAssessmentEngine(
+        reranker=reranker,
+        nli_model=nli,
+        adjudicator=unit_adjudicator,  # type: ignore[arg-type]
+    )
 
     atomic = AtomicClaim(
         claim_id=uuid4(),
@@ -59,7 +64,9 @@ async def test_evidence_engine_evaluation_flow() -> None:
 
 
 @pytest.mark.asyncio
-async def test_www_domain_authority_and_high_entailment_preserved() -> None:
+async def test_www_domain_authority_and_high_entailment_preserved(
+    unit_adjudicator: object,
+) -> None:
     """Verify www. domains match _DOMAIN_QUALITY_MAP and strong entailment is not flipped by 'myth' text."""
 
     class HighEntailmentNLI(NLIModel):
@@ -71,7 +78,11 @@ async def test_www_domain_authority_and_high_entailment_preserved() -> None:
                 neutral_prob=0.05,
             )
 
-    engine = EvidenceAssessmentEngine(reranker=MockRerankerModel(), nli_model=HighEntailmentNLI())
+    engine = EvidenceAssessmentEngine(
+        reranker=MockRerankerModel(),
+        nli_model=HighEntailmentNLI(),
+        adjudicator=unit_adjudicator,  # type: ignore[arg-type]
+    )
     atomic = AtomicClaim(claim_id=uuid4(), text="Vaccines are safe and effective.")
     doc = Document(
         source_id=uuid4(),
@@ -101,7 +112,7 @@ async def test_www_domain_authority_and_high_entailment_preserved() -> None:
 
 
 @pytest.mark.asyncio
-async def test_timeless_claim_has_true_temporal_validity() -> None:
+async def test_timeless_claim_has_true_temporal_validity(unit_adjudicator: object) -> None:
     """Verify timeless claims / undated evidence do not trigger false temporal discrepancy penalties."""
     from uuid import uuid4
 
@@ -110,7 +121,11 @@ async def test_timeless_claim_has_true_temporal_validity() -> None:
 
     reranker = MockRerankerModel()
     nli = MockNLIModel()
-    engine = EvidenceAssessmentEngine(reranker=reranker, nli_model=nli)
+    engine = EvidenceAssessmentEngine(
+        reranker=reranker,
+        nli_model=nli,
+        adjudicator=unit_adjudicator,  # type: ignore[arg-type]
+    )
 
     atomic = AtomicClaim(
         claim_id=uuid4(),
@@ -142,7 +157,9 @@ async def test_timeless_claim_has_true_temporal_validity() -> None:
 
 
 @pytest.mark.asyncio
-async def test_location_mismatch_and_mcq_distractor_do_not_support() -> None:
+async def test_location_mismatch_and_mcq_distractor_do_not_support(
+    unit_adjudicator: object,
+) -> None:
     """Verify location-copula contradiction and MCQ option snippets cannot falsely support claims."""
 
     class FalseSupportNLI(NLIModel):
@@ -154,7 +171,11 @@ async def test_location_mismatch_and_mcq_distractor_do_not_support() -> None:
                 neutral_prob=0.14,
             )
 
-    engine = EvidenceAssessmentEngine(reranker=MockRerankerModel(), nli_model=FalseSupportNLI())
+    engine = EvidenceAssessmentEngine(
+        reranker=MockRerankerModel(),
+        nli_model=FalseSupportNLI(),
+        adjudicator=unit_adjudicator,  # type: ignore[arg-type]
+    )
     atomic = AtomicClaim(
         claim_id=uuid4(),
         text="The Eiffel Tower is located in Rome, Italy.",
@@ -222,7 +243,9 @@ async def test_location_mismatch_and_mcq_distractor_do_not_support() -> None:
 
 
 @pytest.mark.asyncio
-async def test_neutral_nli_with_numerical_scale_mismatch_contradicts() -> None:
+async def test_neutral_nli_with_numerical_scale_mismatch_contradicts(
+    unit_adjudicator: object,
+) -> None:
     """Verify severe numerical scale mismatches promote NEUTRAL NLI results to CONTRADICTS."""
 
     class NeutralNLI(NLIModel):
@@ -234,7 +257,11 @@ async def test_neutral_nli_with_numerical_scale_mismatch_contradicts() -> None:
                 neutral_prob=0.75,
             )
 
-    engine = EvidenceAssessmentEngine(reranker=MockRerankerModel(), nli_model=NeutralNLI())
+    engine = EvidenceAssessmentEngine(
+        reranker=MockRerankerModel(),
+        nli_model=NeutralNLI(),
+        adjudicator=unit_adjudicator,  # type: ignore[arg-type]
+    )
     atomic = AtomicClaim(
         claim_id=uuid4(),
         text="Apple reached a market capitalization of 3 million dollars.",
@@ -267,7 +294,9 @@ async def test_neutral_nli_with_numerical_scale_mismatch_contradicts() -> None:
 
 
 @pytest.mark.asyncio
-async def test_inline_event_year_mismatch_downgrades_support() -> None:
+async def test_inline_event_year_mismatch_downgrades_support(
+    unit_adjudicator: object,
+) -> None:
     """Verify explicit conflicting event years in evidence text downgrade SUPPORTS to CONTRADICTS."""
 
     class WeakSupportNLI(NLIModel):
@@ -279,7 +308,11 @@ async def test_inline_event_year_mismatch_downgrades_support() -> None:
                 neutral_prob=0.18,
             )
 
-    engine = EvidenceAssessmentEngine(reranker=MockRerankerModel(), nli_model=WeakSupportNLI())
+    engine = EvidenceAssessmentEngine(
+        reranker=MockRerankerModel(),
+        nli_model=WeakSupportNLI(),
+        adjudicator=unit_adjudicator,  # type: ignore[arg-type]
+    )
     atomic = AtomicClaim(
         claim_id=uuid4(),
         text="Chandrayaan-3 landed on the Moon in 2019.",
@@ -309,3 +342,50 @@ async def test_inline_event_year_mismatch_downgrades_support() -> None:
     )
     assert len(state.supporting_evidence) == 0
     assert len(state.contradicting_evidence) == 1
+
+
+@pytest.mark.asyncio
+async def test_missing_gemini_key_fails_closed_excluding_unadjudicated_evidence() -> None:
+    """Verify high-risk evidence without Gemini credentials stays unadjudicated and never promotes to SUPPORTED/CONTRADICTS."""
+
+    class WeakSupportNLI(NLIModel):
+        async def predict_stance(self, premise: str, hypothesis: str) -> StanceScoreResult:
+            return StanceScoreResult(
+                relationship=EvidenceRelationship.SUPPORTS,
+                entailment_prob=0.72,
+                contradiction_prob=0.10,
+                neutral_prob=0.18,
+            )
+
+    engine = EvidenceAssessmentEngine(reranker=MockRerankerModel(), nli_model=WeakSupportNLI())
+    atomic = AtomicClaim(
+        claim_id=uuid4(),
+        text="Chandrayaan-3 landed on the Moon in August 2023.",
+        entities=["Chandrayaan-3", "Moon"],
+    )
+    doc = Document(
+        source_id=uuid4(),
+        url="https://www.isro.gov.in/chandrayaan3",
+        canonical_url="https://www.isro.gov.in/chandrayaan3",
+        content_hash="h_fail_closed",
+    )
+    passage = Passage(
+        document_id=doc.document_id,
+        sequence_order=0,
+        text="ISRO confirmed Chandrayaan-3 successfully landed on the Moon in August 2023.",
+        char_start=0,
+        char_end=76,
+        token_count=12,
+        content_hash="p_fail_closed",
+    )
+
+    state, _, _ = await engine.evaluate_atomic_claim_evidence(
+        atomic_claim=atomic,
+        passages=[passage],
+        documents_by_id={doc.document_id: doc},
+        top_k=1,
+    )
+    assert state.adjudication_required_but_unavailable is True
+    assert state.adjudication_status == AdjudicationStatus.UNAVAILABLE_NO_KEY.value
+    assert len(state.supporting_evidence) == 0
+    assert len(state.contradicting_evidence) == 0

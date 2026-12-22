@@ -24,6 +24,8 @@ class Evidence(BaseModel):
     independence_score: float = Field(default=1.0, ge=0.0, le=1.0)
     temporal_validity_status: str = "VALID"
     numerical_validation_status: str = "UNCHECKED"
+    adjudicated: bool = False
+    cited_quote: str | None = None
     assessment_version: str = "1.0.0"
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
@@ -38,6 +40,8 @@ class EvidenceState(BaseModel):
     coverage_score: float = Field(default=0.0, ge=0.0, le=1.0)
     temporal_validity: bool = True
     unresolved_conflict: bool = False
+    adjudication_status: str = "SKIPPED_LOW_RISK"
+    adjudication_required_but_unavailable: bool = False
 
 
 class EvidenceSnapshot(BaseModel):

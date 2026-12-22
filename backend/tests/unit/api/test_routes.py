@@ -11,7 +11,7 @@ from tathvyn.retrieval.providers.mock import MockDocumentFetcher, MockSearchProv
 
 
 @pytest.mark.asyncio
-async def test_sync_check_claim_fast_mode() -> None:
+async def test_sync_check_claim_fast_mode(unit_adjudicator: object) -> None:
     """Verify POST /api/v1/check returns valid verification response."""
     app = create_app()
 
@@ -23,6 +23,7 @@ async def test_sync_check_claim_fast_mode() -> None:
     ev_engine = EvidenceAssessmentEngine(
         reranker=MockRerankerModel(),
         nli_model=MockNLIModel(),
+        adjudicator=unit_adjudicator,  # type: ignore[arg-type]
     )
     app.state.research_engine = AdaptiveResearchEngine(
         search_provider=search_mock,

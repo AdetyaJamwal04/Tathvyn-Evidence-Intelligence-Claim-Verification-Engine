@@ -10,13 +10,17 @@ from tathvyn.retrieval.providers.mock import MockDocumentFetcher, MockSearchProv
 
 
 @pytest.mark.asyncio
-async def test_pipeline_e2e_supported_claim() -> None:
+async def test_pipeline_e2e_supported_claim(unit_adjudicator: object) -> None:
     """Verify end-to-end flow from raw claim to SUPPORTED VerdictDecision."""
     search_mock = MockSearchProvider()
     fetch_mock = MockDocumentFetcher()
     reranker_mock = MockRerankerModel()
     nli_mock = MockNLIModel()
-    ev_engine = EvidenceAssessmentEngine(reranker=reranker_mock, nli_model=nli_mock)
+    ev_engine = EvidenceAssessmentEngine(
+        reranker=reranker_mock,
+        nli_model=nli_mock,
+        adjudicator=unit_adjudicator,  # type: ignore[arg-type]
+    )
 
     engine = AdaptiveResearchEngine(
         search_provider=search_mock,
