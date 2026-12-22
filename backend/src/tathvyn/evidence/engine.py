@@ -15,7 +15,11 @@ from tathvyn.common.models.evidence import Evidence, EvidenceState
 from tathvyn.common.models.provenance import ProvenanceGroup
 from tathvyn.common.models.source import Document, Passage
 from tathvyn.evidence.conflict_detector import ConflictDetector
-from tathvyn.evidence.provenance import ProvenanceClusterer, _extract_domain
+from tathvyn.evidence.provenance import (
+    ProvenanceClusterer,
+    _extract_domain,
+    is_low_authority_domain,
+)
 from tathvyn.evidence.validators.numerical_validator import validate_numerical_consistency
 from tathvyn.evidence.validators.temporal_validator import validate_temporal_alignment
 from tathvyn.models.interfaces import NLIModel, RerankerModel
@@ -68,6 +72,8 @@ def _get_source_quality_score(doc: Document | None) -> float:
     domain = _extract_domain(url).split(":")[0]
     if domain == "unknown":
         return 0.75
+    if is_low_authority_domain(url):
+        return 0.30
     # Exact match
     if domain in _DOMAIN_QUALITY_MAP:
         return _DOMAIN_QUALITY_MAP[domain]
@@ -78,6 +84,46 @@ def _get_source_quality_score(doc: Document | None) -> float:
     return 0.75  # Default for unrecognized sources
 
 logger = get_logger("evidence_engine")
+
+_LOCATED_CLAIM_RE = re.compile(
+    r"^(.+?)\s+(?:is|are|was|were)\s+(?:located|situated)\s+in\s+([A-Z][A-Za-z0-9\s,'-]+)\.?$",
+    re.IGNORECASE,
+)
+_LOCATED_PASSAGE_RE = re.compile(r"\b(?:located|situated)\s+in\s+([A-Z][A-Za-z\s'-]{1,40})")
+_MCQ_OPTION_RE = re.compile(r"(?:^|\s)[A-Da-d]\)\s+\S+")
+_LOCATION_STOPWORDS = {"the", "and", "city", "town", "country", "state"}
+
+
+def _has_location_contradiction(claim_text: str, passage_text: str) -> bool:
+    """Detect when a 'Subject is located in X' claim conflicts with 'Subject ... located in Y'."""
+    claim_match = _LOCATED_CLAIM_RE.match(claim_text.strip())
+    if not claim_match:
+        return False
+    subject_tokens = {
+        w
+        for w in re.findall(r"\b[a-z]{3,}\b", claim_match.group(1).lower())
+        if w not in _LOCATION_STOPWORDS
+    }
+    claimed_places = {
+        w
+        for w in re.findall(r"\b[a-z]{3,}\b", claim_match.group(2).lower())
+        if w not in _LOCATION_STOPWORDS
+    }
+    if not subject_tokens or not claimed_places:
+        return False
+
+    for m in _LOCATED_PASSAGE_RE.finditer(passage_text):
+        prefix = passage_text[max(0, m.start() - 80) : m.start()].lower()
+        if not any(tok in prefix for tok in subject_tokens):
+            continue
+        actual_places = {
+            w
+            for w in re.findall(r"\b[a-z]{3,}\b", m.group(1).lower())
+            if w not in _LOCATION_STOPWORDS
+        }
+        if actual_places and claimed_places.isdisjoint(actual_places):
+            return True
+    return False
 
 
 class EvidenceAssessmentEngine:
@@ -193,6 +239,34 @@ class EvidenceAssessmentEngine:
             entailment_prob = stance.entailment_prob
             contradiction_prob = stance.contradiction_prob
 
+            # Downgrade multi-option trivia/MCQ or pipe-table snippets so distractor cells cannot corroborate claims
+            if (
+                relationship in (EvidenceRelationship.SUPPORTS, EvidenceRelationship.PARTIALLY_SUPPORTS)
+                and (len(_MCQ_OPTION_RE.findall(passage.text)) >= 2 or passage.text.count("|") >= 4)
+            ):
+                relationship = EvidenceRelationship.NEUTRAL
+                entailment_prob = min(entailment_prob, 0.25)
+
+            # Downgrade relation-swapped location contradictions ("X located in Rome" vs "X located in France")
+            if (
+                relationship in (EvidenceRelationship.SUPPORTS, EvidenceRelationship.PARTIALLY_SUPPORTS)
+                and _has_location_contradiction(atomic_claim.text, passage.text)
+            ):
+                relationship = EvidenceRelationship.CONTRADICTS
+                contradiction_prob = max(0.88, entailment_prob)
+                entailment_prob = 0.05
+
+            # Downgrade support when passage text explicitly contradicts the claimed event year
+            if (
+                relationship in (EvidenceRelationship.SUPPORTS, EvidenceRelationship.PARTIALLY_SUPPORTS)
+                and temp_val.status == "TEMPORAL_DISCREPANCY"
+                and temp_val.evidence_years
+                and mentions_core_topic
+            ):
+                relationship = EvidenceRelationship.CONTRADICTS
+                contradiction_prob = max(0.85, entailment_prob)
+                entailment_prob = 0.05
+
             # Only flip weak/ambiguous support on explicit refutation phrases; preserve high-confidence entailment
             refutation_pattern = re.compile(
                 r"\b(?:is|are|was|were)\s+(?:completely\s+|entirely\s+|demonstrably\s+|categorically\s+|a\s+widespread\s+)?(?:false|untrue|incorrect|debunked|fabricated|myth)\b|\b(?:conclusively\s+)?(?:disproven|refuted|debunked)\b|\brefuted and denied\b",
@@ -207,15 +281,29 @@ class EvidenceAssessmentEngine:
                 contradiction_prob = max(0.95, entailment_prob)
                 entailment_prob = 0.02
 
-            # If explicit numerical mismatch detected, downgrade SUPPORT to CONTRADICTION
-            if (
-                not num_val.is_compatible
-                and num_val.validation_status == "NUMERICAL_MISMATCH"
-                and relationship in (EvidenceRelationship.SUPPORTS, EvidenceRelationship.PARTIALLY_SUPPORTS)
-            ):
-                relationship = EvidenceRelationship.CONTRADICTS
-                contradiction_prob = max(0.90, entailment_prob)
-                entailment_prob = 0.05
+            # Enforce explicit numerical mismatches across both weak support and neutral topic-matched passages
+            if not num_val.is_compatible and num_val.validation_status == "NUMERICAL_MISMATCH":
+                if relationship in (
+                    EvidenceRelationship.SUPPORTS,
+                    EvidenceRelationship.PARTIALLY_SUPPORTS,
+                ):
+                    relationship = EvidenceRelationship.CONTRADICTS
+                    contradiction_prob = max(0.90, entailment_prob)
+                    entailment_prob = 0.05
+                elif (
+                    relationship == EvidenceRelationship.NEUTRAL
+                    and num_val.discrepancy_ratio >= 0.50
+                    and mentions_core_topic
+                    and float(item.relevance_score) >= 0.30
+                ):
+                    claim_terms = {
+                        w
+                        for w in re.findall(r"\b[a-z]{4,}\b", atomic_claim.text.lower())
+                        if w not in ("that", "this", "with", "were", "been", "from", "have", "will")
+                    }
+                    if sum(1 for t in claim_terms if t in passage_lower) >= 2:
+                        relationship = EvidenceRelationship.CONTRADICTS
+                        contradiction_prob = max(0.85, contradiction_prob)
 
             ev = Evidence(
                 atomic_claim_id=atomic_claim.atomic_claim_id,

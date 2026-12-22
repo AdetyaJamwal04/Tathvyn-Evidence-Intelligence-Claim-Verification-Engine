@@ -55,3 +55,43 @@ def test_grounded_summary_generation() -> None:
         rationale="Verified.",
     )
     assert "verified as accurate" in summary
+
+
+def test_refuted_secondary_and_consulted_only_summary_wording() -> None:
+    """Verify summary does not overstate secondary sources as official or consulted docs as key corroboration."""
+    from tathvyn.common.models.verdict import Citation
+
+    builder = GroundedExplanationBuilder()
+    sec_summary = builder.generate_summary(
+        claim_text="Chandrayaan-3 landed in 2019.",
+        verdict=InternalVerdict.REFUTED,
+        citations=[
+            Citation(
+                citation_id=1,
+                url="https://blog.example.com/post",
+                source_name="Blog Post",
+                domain="blog.example.com",
+                authority_class="SECONDARY",
+                supporting_passage="It landed in 2023.",
+            )
+        ],
+        rationale="Contradicted.",
+    )
+    assert "official and authoritative" not in sec_summary
+
+    consulted_summary = builder.generate_summary(
+        claim_text="Obscure claim.",
+        verdict=InternalVerdict.INSUFFICIENT_EVIDENCE,
+        citations=[
+            Citation(
+                citation_id=1,
+                url="https://reuters.com/article",
+                source_name="Reuters",
+                domain="reuters.com",
+                authority_class="CONSULTED",
+                supporting_passage="Investigated during research; no evidence in this source corroborated the claim.",
+            )
+        ],
+        rationale="Insufficient.",
+    )
+    assert "Key sources:" not in consulted_summary

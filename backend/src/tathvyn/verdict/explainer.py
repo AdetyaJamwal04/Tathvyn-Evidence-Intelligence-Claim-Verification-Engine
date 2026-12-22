@@ -112,7 +112,13 @@ class GroundedExplanationBuilder:
                     f"across all indexed sources is itself strong evidence that this did not occur."
                 )
             else:
-                summary = f"The claim '{claim_text}' is directly contradicted by official and authoritative sources."
+                has_primary = any(c.authority_class == "PRIMARY" for c in citations)
+                source_desc = (
+                    "official and authoritative sources"
+                    if has_primary
+                    else "retrieved secondary sources"
+                )
+                summary = f"The claim '{claim_text}' is directly contradicted by {source_desc}."
         elif verdict == InternalVerdict.PARTIALLY_SUPPORTED:
             summary = (
                 f"The claim '{claim_text}' is a mixture of verified facts and unsupported or inaccurate inferences: "
@@ -123,7 +129,8 @@ class GroundedExplanationBuilder:
         else:
             summary = f"The claim '{claim_text}' cannot be definitively verified due to insufficient public evidence or conflicting reports."
 
-        if citations and not is_neg_ev:
+        has_non_consulted = any(c.authority_class != "CONSULTED" for c in citations)
+        if citations and has_non_consulted and not is_neg_ev:
             citation_refs = ", ".join(f"[{c.citation_id}] ({c.domain})" for c in citations[:3])
             summary += f" Key sources: {citation_refs}."
 

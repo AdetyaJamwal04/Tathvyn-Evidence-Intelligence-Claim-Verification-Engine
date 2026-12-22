@@ -340,3 +340,46 @@ async def test_gemini_provider_maps_grounding_supports_per_chunk() -> None:
     assert len(res.results) == 2
     assert res.results[0].snippet == "RBI kept the repo rate at 6.5%."
     assert res.results[1].snippet == "IMF projected 6.8% growth."
+
+
+@pytest.mark.asyncio
+async def test_search_manager_filters_low_authority_social_and_meta_domains() -> None:
+    """Verify social reels and aggregator meta pages are filtered when credible results exist."""
+    from tathvyn.retrieval.interfaces import SearchProvider, SearchResultItem
+
+    class MixedResultsProvider(SearchProvider):
+        @property
+        def provider_name(self) -> str:
+            return "mixed"
+
+        async def search(
+            self, query: str, max_results: int = 5, domain_filter: list[str] | None = None
+        ) -> SearchResponse:
+            return SearchResponse(
+                query=query,
+                provider_name=self.provider_name,
+                results=[
+                    SearchResultItem(
+                        url="https://www.instagram.com/reel/abc123",
+                        title="Moon Reel",
+                        snippet="Moon 3D model reel",
+                    ),
+                    SearchResultItem(
+                        url="https://tavily.com/knowledge/company/xyz",
+                        title="Tavily Knowledge",
+                        snippet="Meta page",
+                    ),
+                    SearchResultItem(
+                        url="https://www.isro.gov.in/chandrayaan3",
+                        title="ISRO Official",
+                        snippet="Chandrayaan-3 landed on 23 August 2023.",
+                    ),
+                ],
+                latency_ms=10,
+                raw_results_count=3,
+            )
+
+    manager = SearchProviderManager(primary_provider=MixedResultsProvider())
+    res = await manager.search("Chandrayaan-3 landing date")
+    urls = [item.url for item in res.results]
+    assert urls == ["https://www.isro.gov.in/chandrayaan3"]

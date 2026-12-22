@@ -8,6 +8,7 @@ import asyncio
 from tathvyn.common.config import get_settings
 from tathvyn.common.exceptions import ProviderError, ProviderRateLimitError
 from tathvyn.common.logging import get_logger
+from tathvyn.evidence.provenance import is_low_authority_domain
 from tathvyn.retrieval.interfaces import SearchProvider, SearchResponse, SearchResultItem
 from tathvyn.retrieval.providers.brave_provider import BraveSearchProvider
 from tathvyn.retrieval.providers.ddg_provider import DuckDuckGoSearchProvider
@@ -83,6 +84,13 @@ class SearchProviderManager:
                     ),
                     timeout=10.0,
                 )
+                # Filter out social/quiz/meta noise when credible results remain
+                if response.results:
+                    credible = [
+                        r for r in response.results if not is_low_authority_domain(r.url)
+                    ]
+                    if credible:
+                        response.results = credible
                 # Store under the manager primary namespace so fallback hits populate subsequent lookups
                 if response.results:
                     await self.cache_manager.set_cached_search_results(

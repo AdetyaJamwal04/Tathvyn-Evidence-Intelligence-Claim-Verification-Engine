@@ -36,6 +36,26 @@ _REPUTABLE_SECONDARY_DOMAINS = {
     "bloomberg.com", "scientificamerican.com", "newscientist.com"
 }
 
+LOW_AUTHORITY_DOMAINS: frozenset[str] = frozenset({
+    "tavily.com",
+    "instagram.com",
+    "facebook.com",
+    "tiktok.com",
+    "pinterest.com",
+    "gauthmath.com",
+    "brainly.com",
+    "brainly.in",
+    "chegg.com",
+    "quizlet.com",
+    "vietjack.com",
+})
+
+
+def is_low_authority_domain(url: str) -> bool:
+    """Return True if URL belongs to a social, quiz/homework, or search-meta domain."""
+    domain = _extract_domain(url).split(":")[0]
+    return any(domain == low or domain.endswith("." + low) for low in LOW_AUTHORITY_DOMAINS)
+
 
 def classify_authority_class(url: str, domain: str | None = None) -> AuthorityClass:
     """Classify the authority tier of a source domain."""

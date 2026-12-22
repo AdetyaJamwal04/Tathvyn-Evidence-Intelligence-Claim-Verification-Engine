@@ -39,3 +39,20 @@ def test_compound_claim_decomposition() -> None:
     assert atomic_claims[0].materiality == Materiality.CRITICAL
     assert atomic_claims[1].materiality == Materiality.MATERIAL
     assert all(ac.decomposition_depth <= 1 for ac in atomic_claims)
+
+
+def test_vp_conjoined_compound_decomposition() -> None:
+    """Verify shared-subject VP conjunction splits and propagates the subject to both propositions."""
+    text = "Penicillin was discovered by Alexander Fleming in 1928 and cured every known cancer by 1935."
+    claim = Claim(
+        request_id=uuid4(),
+        raw_text=text,
+        normalized_text=text,
+        primary_type=ClaimType.COMPOUND,
+        content_hash="mock_hash_vp",
+    )
+    atomic_claims = decompose_claim(claim)
+    assert len(atomic_claims) == 2
+    assert "Fleming" in atomic_claims[0].text
+    assert atomic_claims[1].text.startswith("Penicillin ")
+    assert "1935" in atomic_claims[1].text

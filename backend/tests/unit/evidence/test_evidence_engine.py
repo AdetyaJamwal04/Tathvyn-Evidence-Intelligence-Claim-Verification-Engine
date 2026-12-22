@@ -139,3 +139,173 @@ async def test_timeless_claim_has_true_temporal_validity() -> None:
         top_k=1,
     )
     assert state.temporal_validity is True
+
+
+@pytest.mark.asyncio
+async def test_location_mismatch_and_mcq_distractor_do_not_support() -> None:
+    """Verify location-copula contradiction and MCQ option snippets cannot falsely support claims."""
+
+    class FalseSupportNLI(NLIModel):
+        async def predict_stance(self, premise: str, hypothesis: str) -> StanceScoreResult:
+            return StanceScoreResult(
+                relationship=EvidenceRelationship.SUPPORTS,
+                entailment_prob=0.78,
+                contradiction_prob=0.08,
+                neutral_prob=0.14,
+            )
+
+    engine = EvidenceAssessmentEngine(reranker=MockRerankerModel(), nli_model=FalseSupportNLI())
+    atomic = AtomicClaim(
+        claim_id=uuid4(),
+        text="The Eiffel Tower is located in Rome, Italy.",
+        entities=["Eiffel Tower", "Rome", "Italy"],
+    )
+    doc_loc = Document(
+        source_id=uuid4(),
+        url="https://edu.example.edu/landmarks",
+        canonical_url="https://edu.example.edu/landmarks",
+        content_hash="h_loc",
+    )
+    p_loc = Passage(
+        document_id=doc_loc.document_id,
+        sequence_order=0,
+        text="The Eiffel Tower which is located in France, and the Leaning Tower of Pisa is in Italy.",
+        char_start=0,
+        char_end=88,
+        token_count=16,
+        content_hash="p_loc",
+    )
+    doc_mcq = Document(
+        source_id=uuid4(),
+        url="https://www.instagram.com/reel/trivia123",
+        canonical_url="https://www.instagram.com/reel/trivia123",
+        content_hash="h_mcq",
+    )
+    p_mcq = Passage(
+        document_id=doc_mcq.document_id,
+        sequence_order=0,
+        text="Where is the Eiffel Tower located? A) Rome, Italy B) Paris, France C) Berlin D) Madrid",
+        char_start=0,
+        char_end=86,
+        token_count=16,
+        content_hash="p_mcq",
+    )
+    doc_tbl = Document(
+        source_id=uuid4(),
+        url="https://tech.example.org/benchmark-table",
+        canonical_url="https://tech.example.org/benchmark-table",
+        content_hash="h_tbl",
+    )
+    p_tbl = Passage(
+        document_id=doc_tbl.document_id,
+        sequence_order=0,
+        text="| Prompt | Correct | Distractor | Note |\n| Eiffel Tower is in | Paris, France | Rome, Italy | QA |",
+        char_start=0,
+        char_end=96,
+        token_count=20,
+        content_hash="p_tbl",
+    )
+
+    state, _, _ = await engine.evaluate_atomic_claim_evidence(
+        atomic_claim=atomic,
+        passages=[p_loc, p_mcq, p_tbl],
+        documents_by_id={
+            doc_loc.document_id: doc_loc,
+            doc_mcq.document_id: doc_mcq,
+            doc_tbl.document_id: doc_tbl,
+        },
+        top_k=5,
+    )
+    assert len(state.supporting_evidence) == 0
+    assert len(state.contradicting_evidence) == 1
+    assert any(ev.source_quality_score <= 0.35 for ev in state.context_evidence)
+
+
+@pytest.mark.asyncio
+async def test_neutral_nli_with_numerical_scale_mismatch_contradicts() -> None:
+    """Verify severe numerical scale mismatches promote NEUTRAL NLI results to CONTRADICTS."""
+
+    class NeutralNLI(NLIModel):
+        async def predict_stance(self, premise: str, hypothesis: str) -> StanceScoreResult:
+            return StanceScoreResult(
+                relationship=EvidenceRelationship.NEUTRAL,
+                entailment_prob=0.10,
+                contradiction_prob=0.15,
+                neutral_prob=0.75,
+            )
+
+    engine = EvidenceAssessmentEngine(reranker=MockRerankerModel(), nli_model=NeutralNLI())
+    atomic = AtomicClaim(
+        claim_id=uuid4(),
+        text="Apple reached a market capitalization of 3 million dollars.",
+        entities=["Apple"],
+    )
+    doc = Document(
+        source_id=uuid4(),
+        url="https://www.reuters.com/tech/apple-cap",
+        canonical_url="https://www.reuters.com/tech/apple-cap",
+        content_hash="h_num",
+    )
+    passage = Passage(
+        document_id=doc.document_id,
+        sequence_order=0,
+        text="Apple became the first company to reach a market capitalization of $3 trillion in 2022.",
+        char_start=0,
+        char_end=87,
+        token_count=15,
+        content_hash="p_num",
+    )
+
+    state, _, _ = await engine.evaluate_atomic_claim_evidence(
+        atomic_claim=atomic,
+        passages=[passage],
+        documents_by_id={doc.document_id: doc},
+        top_k=1,
+    )
+    assert len(state.contradicting_evidence) == 1
+    assert len(state.supporting_evidence) == 0
+
+
+@pytest.mark.asyncio
+async def test_inline_event_year_mismatch_downgrades_support() -> None:
+    """Verify explicit conflicting event years in evidence text downgrade SUPPORTS to CONTRADICTS."""
+
+    class WeakSupportNLI(NLIModel):
+        async def predict_stance(self, premise: str, hypothesis: str) -> StanceScoreResult:
+            return StanceScoreResult(
+                relationship=EvidenceRelationship.SUPPORTS,
+                entailment_prob=0.72,
+                contradiction_prob=0.10,
+                neutral_prob=0.18,
+            )
+
+    engine = EvidenceAssessmentEngine(reranker=MockRerankerModel(), nli_model=WeakSupportNLI())
+    atomic = AtomicClaim(
+        claim_id=uuid4(),
+        text="Chandrayaan-3 landed on the Moon in 2019.",
+        entities=["Chandrayaan-3", "Moon"],
+    )
+    doc = Document(
+        source_id=uuid4(),
+        url="https://www.isro.gov.in/chandrayaan3",
+        canonical_url="https://www.isro.gov.in/chandrayaan3",
+        content_hash="h_yr",
+    )
+    passage = Passage(
+        document_id=doc.document_id,
+        sequence_order=0,
+        text="ISRO confirmed Chandrayaan-3 successfully landed on the Moon in August 2023.",
+        char_start=0,
+        char_end=76,
+        token_count=12,
+        content_hash="p_yr",
+    )
+
+    state, _, _ = await engine.evaluate_atomic_claim_evidence(
+        atomic_claim=atomic,
+        passages=[passage],
+        documents_by_id={doc.document_id: doc},
+        top_k=1,
+    )
+    assert len(state.supporting_evidence) == 0
+    assert len(state.contradicting_evidence) == 1

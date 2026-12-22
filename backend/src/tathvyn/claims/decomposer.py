@@ -49,6 +49,38 @@ def _validate_anti_hallucination(parent_text: str, atomic_propositions: list[str
     return True
 
 
+def _split_shared_subject_vp(text: str) -> list[str]:
+    """Split a shared-subject VP conjunction into two propositions when safe."""
+    vp_split = re.search(
+        r"\s+(?:and|but)\s+(?:also\s+)?((?:is|was|are|were|has|have|had|cured|discovered|invented|created|caused|won|lost|built|wrote|killed|landed|launched|signed|joined|became|reached|dropped|grew|increased|decreased|eliminated|eradicated|produced|generated)\b.+)$",
+        text.strip().rstrip("."),
+        flags=re.IGNORECASE,
+    )
+    if not vp_split:
+        return []
+
+    left = text[: vp_split.start()].strip().rstrip(",.")
+    right_pred = vp_split.group(1).strip()
+    if len(left.split()) < 4 or len(right_pred.split()) < 4:
+        return []
+
+    subj_match = re.match(
+        r"^(.+?)\s+(?:is|was|are|were|has|have|had|[a-z]+ed|won|lost|built|wrote|became|grew)\b",
+        left,
+        flags=re.IGNORECASE,
+    )
+    if not subj_match:
+        return []
+    subject = subj_match.group(1).strip()
+    if not (1 <= len(subject.split()) <= 5):
+        return []
+
+    c1 = left[0].upper() + left[1:] + "."
+    c2_raw = f"{subject} {right_pred}"
+    c2 = c2_raw[0].upper() + c2_raw[1:] + "."
+    return [c1, c2]
+
+
 def decompose_claim(claim: Claim) -> list[AtomicClaim]:
     """Decompose a claim into independently verifiable atomic propositions.
 
@@ -61,6 +93,10 @@ def decompose_claim(claim: Claim) -> list[AtomicClaim]:
     text = claim.normalized_text.strip()
 
     candidate_clauses = _split_compound_clauses(text)
+    if len(candidate_clauses) <= 1:
+        vp_clauses = _split_shared_subject_vp(text)
+        if len(vp_clauses) > 1:
+            candidate_clauses = vp_clauses
 
     if len(candidate_clauses) <= 1 or not _validate_anti_hallucination(text, candidate_clauses):
         temporal_info = extract_temporal_constraints(text)
