@@ -56,7 +56,7 @@ _DEFAULT_LIMITS: dict[ResearchDepth, BudgetLimits] = {
         max_tokens=6_000,
         max_latency_seconds=20.0,
         max_llm_calls=2,
-        max_usd=0.010,
+        max_usd=0.016,
     ),
     ResearchDepth.STANDARD: BudgetLimits(
         max_queries=6,
@@ -64,7 +64,7 @@ _DEFAULT_LIMITS: dict[ResearchDepth, BudgetLimits] = {
         max_tokens=15_000,
         max_latency_seconds=35.0,
         max_llm_calls=5,
-        max_usd=0.025,
+        max_usd=0.035,
     ),
     ResearchDepth.DEEP: BudgetLimits(
         max_queries=10,
@@ -72,7 +72,7 @@ _DEFAULT_LIMITS: dict[ResearchDepth, BudgetLimits] = {
         max_tokens=28_000,
         max_latency_seconds=60.0,
         max_llm_calls=8,
-        max_usd=0.045,
+        max_usd=0.055,
     ),
 }
 

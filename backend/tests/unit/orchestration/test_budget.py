@@ -16,6 +16,9 @@ def test_budget_limits_by_depth() -> None:
     assert b_deep.limits.max_iterations == 3
     assert b_fast.can_execute_iteration() is False
     assert b_deep.can_execute_iteration() is True
+    for depth in (ResearchDepth.FAST, ResearchDepth.STANDARD, ResearchDepth.DEEP):
+        b = BudgetTracker(depth=depth)
+        assert b.limits.max_usd > b.limits.max_queries * 0.004 + 0.0025
 
 
 def test_budget_exhaustion_on_queries() -> None:

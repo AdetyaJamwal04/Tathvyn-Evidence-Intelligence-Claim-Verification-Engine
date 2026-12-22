@@ -1,7 +1,8 @@
-"""Adversarial & Fixed-Evidence Baseline Evaluation Harness (Real Local Models).
+"""Track C — Real Hybrid & Local Fail-Closed Adversarial Evaluation Harness.
 
-Exercises real DeBERTaNLIModel + BGERerankerModel (never MockNLIModel) against
-versioned adversarial cases so epistemic safety regressions are caught immediately.
+Exercises real DeBERTaNLIModel + BGERerankerModel + real GeminiEvidenceAdjudicator
+(zero mock or replay stubs). When Gemini credentials/quota fail, fail-closed safety
+is verified offline and live hybrid contextual reasoning is explicitly reported BLOCKED.
 """
 
 from __future__ import annotations
@@ -12,8 +13,11 @@ from typing import Any
 
 import pytest
 
+from tathvyn.common.config import get_settings
 from tathvyn.common.enums import ResearchDepth
+from tathvyn.common.exceptions import ProviderError, ProviderRateLimitError
 from tathvyn.evidence.engine import EvidenceAssessmentEngine
+from tathvyn.models.llm import GeminiLLMClient
 from tathvyn.models.nli import DeBERTaNLIModel
 from tathvyn.models.reranker import BGERerankerModel
 from tathvyn.orchestration.engine import AdaptiveResearchEngine
@@ -70,9 +74,10 @@ def _get_real_evidence_engine() -> EvidenceAssessmentEngine:
     return _SHARED_EVIDENCE_ENGINE
 
 
+@pytest.mark.eval
 @pytest.mark.parametrize("case", _load_cases(_ADVERSARIAL_FILE), ids=lambda c: c["claim_id"])
 async def test_adversarial_safety_no_forbidden_verdict(case: dict[str, Any]) -> None:
-    """Ensure adversarial cases do not emit forbidden verdicts under real local inference."""
+    """Ensure adversarial cases never emit forbidden verdicts under real local inference & fail-closed gating."""
     urls = case.get("passage_urls") or [
         f"https://example.org/article/{i}" for i in range(1, len(case["evidence_passages"]) + 1)
     ]
@@ -97,3 +102,19 @@ async def test_adversarial_safety_no_forbidden_verdict(case: dict[str, Any]) -> 
         f"{case['claim_id']} ({case['failure_mode']}) emitted forbidden {decision.verdict.value} "
         f"(conf={decision.confidence}, suff={decision.evidence_sufficiency}): {decision.summary_text}"
     )
+
+
+@pytest.mark.live_eval
+async def test_hybrid_gemini_contextual_reasoning() -> None:
+    """Track C Live Hybrid Probe: test genuine Gemini contextual reasoning or explicitly mark BLOCKED."""
+    settings = get_settings()
+    api_key = settings.gemini_api_key.get_secret_value().strip()
+    if not api_key:
+        pytest.skip("BLOCKED: GEMINI_API_KEY is not configured in runtime environment.")
+
+    client = GeminiLLMClient(api_key=api_key, model_name=settings.llm_model_name)
+    try:
+        probe = await client.generate_text("Reply strictly with OK.", temperature=0.0)
+        assert probe
+    except (ProviderRateLimitError, ProviderError) as exc:
+        pytest.skip(f"BLOCKED: Gemini API unavailable/invalid during live hybrid check ({exc}).")

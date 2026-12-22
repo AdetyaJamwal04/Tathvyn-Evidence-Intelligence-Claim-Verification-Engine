@@ -85,4 +85,8 @@ asyncio_mode = "auto"
 pythonpath = ["src"]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
+markers = [
+    "eval: Offline real-model evaluation suite",
+    "live_eval: Opt-in capped live external retrieval and Gemini adjudication smoke",
+]
 addopts = "-v --cov=src/tathvyn --cov-report=term-missing"

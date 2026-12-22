@@ -142,6 +142,7 @@ class BenchmarkRunner:
         y_true: list[str] = []
         y_pred: list[str] = []
         confidences: list[float] = []
+        stop_reasons: list[str] = []
         claim_results: list[dict[str, Any]] = []
 
         for idx, item in enumerate(claims, start=1):
@@ -174,6 +175,7 @@ class BenchmarkRunner:
             y_true.append(expected_verdict)
             y_pred.append(pred_verdict)
             confidences.append(confidence)
+            stop_reasons.append(stop_reason)
 
             result_entry = {
                 "claim_id": claim_id,
@@ -204,6 +206,7 @@ class BenchmarkRunner:
             y_true=y_true,
             y_pred=y_pred,
             confidences=confidences,
+            stop_reasons=stop_reasons,
         )
 
         return metrics, claim_results

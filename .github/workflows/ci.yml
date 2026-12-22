@@ -57,8 +57,8 @@ jobs:
       - name: Install dependencies
         run: uv sync --extra dev
 
-      - name: Run Pytest Suite
-        run: uv run pytest tests/ -v
+      - name: Run Pytest Unit & Offline Eval Suites
+        run: uv run pytest tests/unit/ tests/eval/ -m "not live_eval" -v --no-cov
 
   frontend:
     name: Frontend Build & Validation
@@ -78,6 +78,9 @@ jobs:
 
       - name: Install Dependencies
         run: npm ci
+
+      - name: Run Frontend Unit Tests
+        run: npm test -- --run
 
       - name: Build Production Frontend
         run: npm run build

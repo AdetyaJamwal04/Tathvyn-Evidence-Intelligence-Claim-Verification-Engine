@@ -7,8 +7,13 @@ import pytest
 
 
 @pytest.fixture(scope="session", autouse=True)
-def _isolate_unit_test_settings() -> Iterator[None]:
-    """Prevent developer .env files from altering deterministic unit-test defaults."""
+def _isolate_unit_test_settings(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Prevent developer .env files from altering deterministic offline unit/eval defaults."""
+    markexpr = str(getattr(request.config.option, "markexpr", "") or "")
+    if markexpr == "live_eval":
+        yield
+        return
+
     from tathvyn.common import config as cfg_mod
 
     cfg_mod.get_settings.cache_clear()
