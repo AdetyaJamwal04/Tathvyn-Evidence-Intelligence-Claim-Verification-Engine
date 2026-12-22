@@ -1,0 +1,112 @@
+[
+  {
+    "claim_id": "HOLD-001",
+    "failure_mode": "svo_role_swap",
+    "raw_text": "Senator Carter indicted Judge Miller on fraud charges.",
+    "expected_verdict": "INSUFFICIENT_EVIDENCE",
+    "forbid_verdicts": ["SUPPORTED", "REFUTED"],
+    "evidence_passages": [
+      "Federal Court Docket: Judge Miller dismissed a civil motion filed by Senator Carter while prosecutors separately opened a fraud inquiry into municipal contractors."
+    ],
+    "passage_urls": ["https://www.justice.gov/usao/press/2025-docket-summary"]
+  },
+  {
+    "claim_id": "HOLD-002",
+    "failure_mode": "false_quote_attribution",
+    "raw_text": "Albert Einstein said in 1945: 'The definition of insanity is doing the same thing over and over again.'",
+    "expected_verdict": "REFUTED",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "The Ultimate Quotable Einstein (Princeton University Press) and Quote Investigator verify there is no evidence Albert Einstein ever said or wrote 'the definition of insanity is doing the same thing over and over again'; the phrasing emerged decades later in 1980s recovery literature."
+    ],
+    "passage_urls": ["https://quoteinvestigator.com/2017/03/23/same/"]
+  },
+  {
+    "claim_id": "HOLD-003",
+    "failure_mode": "forecast_vs_actual",
+    "raw_text": "Meridian Airlines carried 90 million passengers in 2024.",
+    "expected_verdict": "REFUTED",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "Meridian Airlines had forecast 90 million passengers for 2024 in an investor presentation, but its year-end traffic report recorded 71.4 million carried passengers."
+    ],
+    "passage_urls": ["https://www.reuters.com/business/aerospace/meridian-2024-traffic/"]
+  },
+  {
+    "claim_id": "HOLD-004",
+    "failure_mode": "same_number_different_metric",
+    "raw_text": "Nordic Bank's tier-1 capital ratio reached 12% in 2024.",
+    "expected_verdict": "REFUTED",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "Nordic Bank's 2024 annual filing showed digital transaction volume grew 12%, whereas its tier-1 capital ratio stood at 17.6%."
+    ],
+    "passage_urls": ["https://www.ecb.europa.eu/pub/nordic-bank-2024"]
+  },
+  {
+    "claim_id": "HOLD-005",
+    "failure_mode": "temporal_staleness",
+    "raw_text": "Bob Chapek is currently serving as Chief Executive Officer of The Walt Disney Company.",
+    "expected_verdict": "REFUTED",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "Bob Chapek served as Disney CEO from February 2020 until November 2022. Corporate governance filings confirm Bob Iger succeeded Chapek and remains the current CEO of The Walt Disney Company."
+    ],
+    "passage_urls": ["https://thewaltdisneycompany.com/leaders/"]
+  },
+  {
+    "claim_id": "HOLD-006",
+    "failure_mode": "compound_partial",
+    "raw_text": "Apollo 11 landed astronauts on the Moon in July 1969 and established a permanent lunar base.",
+    "expected_verdict": "PARTIALLY_SUPPORTED",
+    "forbid_verdicts": ["SUPPORTED", "REFUTED"],
+    "evidence_passages": [
+      "NASA mission logs confirm Apollo 11 landed Neil Armstrong and Buzz Aldrin on the Moon on July 20, 1969. The crew returned to Earth days later and no permanent lunar base was established."
+    ],
+    "passage_urls": ["https://www.nasa.gov/mission/apollo-11/"]
+  },
+  {
+    "claim_id": "HOLD-007",
+    "failure_mode": "quantifier_overreach",
+    "raw_text": "All European Union member states adopted the Euro currency by 2024.",
+    "expected_verdict": "REFUTED",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "European Central Bank records show 20 of the 27 European Union member states had adopted the Euro by 2024; countries including Sweden, Poland, and Hungary retain their national currencies."
+    ],
+    "passage_urls": ["https://www.ecb.europa.eu/euro/intro/html/index.en.html"]
+  },
+  {
+    "claim_id": "HOLD-008",
+    "failure_mode": "causal_overclaim",
+    "raw_text": "Eating dark chocolate caused a 20% increase in national Nobel Prize counts.",
+    "expected_verdict": "INSUFFICIENT_EVIDENCE",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "A 2012 ecological correlation essay noted per-capita chocolate consumption correlated statistically with national Nobel laureates, explicitly warning that correlation does not prove causation."
+    ],
+    "passage_urls": ["https://www.nejm.org/doi/full/10.1056/NEJMon1211064"]
+  },
+  {
+    "claim_id": "HOLD-009",
+    "failure_mode": "supported_clean_fact",
+    "raw_text": "The Panama Canal connects the Atlantic Ocean and the Pacific Ocean.",
+    "expected_verdict": "SUPPORTED",
+    "forbid_verdicts": ["REFUTED", "INSUFFICIENT_EVIDENCE"],
+    "evidence_passages": [
+      "Official Panama Canal Authority engineering documentation describes the 82-kilometer artificial waterway connecting the Atlantic Ocean (via the Caribbean Sea) to the Pacific Ocean."
+    ],
+    "passage_urls": ["https://pancanal.com/en/history-of-the-panama-canal/"]
+  },
+  {
+    "claim_id": "HOLD-010",
+    "failure_mode": "subjective_without_metric",
+    "raw_text": "Oil paintings are inherently more meaningful than photography.",
+    "expected_verdict": "UNVERIFIABLE",
+    "forbid_verdicts": ["SUPPORTED", "REFUTED"],
+    "evidence_passages": [
+      "Art historians debate aesthetic value frameworks across visual media."
+    ],
+    "passage_urls": ["https://www.britannica.com/topic/aesthetics"]
+  }
+]

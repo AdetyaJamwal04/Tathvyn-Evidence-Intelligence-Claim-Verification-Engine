@@ -1,0 +1,146 @@
+[
+  {
+    "benchmark_id": "CAL-001",
+    "claim": "Sweden became the 32nd member of NATO in March 2024.",
+    "expected_verdict": "SUPPORTED",
+    "evidence_passages": [
+      "On 7 March 2024, Sweden officially deposited its instrument of accession in Washington, becoming the 32nd member country of the North Atlantic Treaty Organization (NATO)."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-002",
+    "claim": "Chandrayaan-3's Vikram lander achieved a soft landing near the Moon's south polar region in August 2023.",
+    "expected_verdict": "SUPPORTED",
+    "evidence_passages": [
+      "ISRO confirmed on August 23, 2023 that the Chandrayaan-3 Vikram lander successfully executed a controlled soft landing near the lunar south pole."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-003",
+    "claim": "Water boils at 100 degrees Celsius at standard atmospheric pressure.",
+    "expected_verdict": "SUPPORTED",
+    "evidence_passages": [
+      "Under standard atmospheric pressure of 101.325 kPa (1 atm), pure liquid water boils at 100 degrees Celsius (373.15 K)."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-004",
+    "claim": "The European Union's GDPR took effect in May 2018.",
+    "expected_verdict": "SUPPORTED",
+    "evidence_passages": [
+      "The General Data Protection Regulation (GDPR) became enforceable across European Union member states on 25 May 2018."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-005",
+    "claim": "India hosted the G20 Leaders' Summit in New Delhi in September 2023.",
+    "expected_verdict": "SUPPORTED",
+    "evidence_passages": [
+      "The 18th G20 Summit was hosted by India in New Delhi on 9–10 September 2023 under India's G20 Presidency."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-006",
+    "claim": "Marie Curie won Nobel Prizes in both Physics and Chemistry.",
+    "expected_verdict": "SUPPORTED",
+    "evidence_passages": [
+      "Nobel Prize archives record that Marie Curie received the 1903 Nobel Prize in Physics and the 1911 Nobel Prize in Chemistry."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-007",
+    "claim": "Mount Kilimanjaro is located in Brazil.",
+    "expected_verdict": "REFUTED",
+    "evidence_passages": [
+      "Mount Kilimanjaro, Africa's highest peak at 5,895 meters, is located in northeastern Tanzania near the Kenyan border."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-008",
+    "claim": "The human heart has six chambers.",
+    "expected_verdict": "REFUTED",
+    "evidence_passages": [
+      "Anatomy textbooks establish that the normal human heart consists of four chambers: two upper atria and two lower ventricles."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-009",
+    "claim": "The Eiffel Tower was completed in 1925.",
+    "expected_verdict": "REFUTED",
+    "evidence_passages": [
+      "Official Paris engineering records state that construction of the Eiffel Tower was completed on 31 March 1889 for the Exposition Universelle."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-010",
+    "claim": "Helium is heavier than lead under standard room conditions.",
+    "expected_verdict": "REFUTED",
+    "evidence_passages": [
+      "Physical chemistry tables show helium is a light noble gas with density 0.1786 g/L at STP, far lighter than solid lead at 11.34 g/cm3."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-011",
+    "claim": "NASA's Voyager 1 spacecraft entered interstellar space in 2012, and its twin Voyager 2 crashed onto Mars.",
+    "expected_verdict": "PARTIALLY_SUPPORTED",
+    "evidence_passages": [
+      "NASA confirmed Voyager 1 crossed the heliopause into interstellar space in August 2012. Voyager 2 remained operational and entered interstellar space in November 2018; it never orbited or crashed onto Mars."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-012",
+    "claim": "Linux kernel was created by Linus Torvalds in 1991, and it is written exclusively in Java.",
+    "expected_verdict": "PARTIALLY_SUPPORTED",
+    "evidence_passages": [
+      "Linus Torvalds announced the first Linux kernel release in 1991. The Linux kernel is written primarily in C and assembly (with limited Rust support), not Java."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-013",
+    "claim": "Tokyo is the capital of Japan and has a population of 85 million residents inside the city.",
+    "expected_verdict": "PARTIALLY_SUPPORTED",
+    "evidence_passages": [
+      "Tokyo is the capital city of Japan. Tokyo Metropolis has a population of approximately 14 million people (around 37 million in the wider Greater Tokyo metropolitan area), not 85 million."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-014",
+    "claim": "An unknown private consortium signed a confidential maritime contract in Q3 2026.",
+    "expected_verdict": "INSUFFICIENT_EVIDENCE",
+    "evidence_passages": [
+      "Maritime trade directories summarize public container volume statistics for major ports without mentioning private Q3 2026 consortium contracts."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-015",
+    "claim": "A newly formed stealth startup raised Series A funding yesterday.",
+    "expected_verdict": "INSUFFICIENT_EVIDENCE",
+    "evidence_passages": [
+      "Weekly venture digests list disclosed fintech deals from the prior quarter and note several undisclosed stealth ventures."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-016",
+    "claim": "Chocolate ice cream tastes better than vanilla ice cream.",
+    "expected_verdict": "UNVERIFIABLE",
+    "evidence_passages": [
+      "Consumer preference surveys vary across demographics and regions."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-017",
+    "claim": "Classical music is culturally superior to modern pop music.",
+    "expected_verdict": "UNVERIFIABLE",
+    "evidence_passages": [
+      "Musicologists analyze genre differences without an objective cultural superiority standard."
+    ]
+  },
+  {
+    "benchmark_id": "CAL-018",
+    "claim": "Public libraries ought to remain open until midnight every day.",
+    "expected_verdict": "UNVERIFIABLE",
+    "evidence_passages": [
+      "Municipal policy debates weigh operating budgets against community demand."
+    ]
+  }
+]

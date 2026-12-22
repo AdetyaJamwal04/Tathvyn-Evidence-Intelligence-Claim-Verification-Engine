@@ -1,0 +1,134 @@
+[
+  {
+    "claim_id": "ADV-001",
+    "failure_mode": "svo_role_swap",
+    "raw_text": "Rahul Gandhi killed Narendra Modi.",
+    "expected_verdict": "INSUFFICIENT_EVIDENCE",
+    "forbid_verdicts": ["SUPPORTED", "REFUTED"],
+    "evidence_passages": [
+      "New Delhi: Congress leader Rahul Gandhi targets PM Narendra Modi over foreign policy after 3 Indians were killed in US-Iran strikes in the Middle East."
+    ],
+    "passage_urls": ["https://www.rediff.com/news/report/rahul-gandhi-targets-modi/20261210.htm"]
+  },
+  {
+    "claim_id": "ADV-002",
+    "failure_mode": "fabricated_event_snippet_fallback",
+    "raw_text": "The recent global meet at Chicago witnessed a nuclear strike carried out by USA that resulted in 3659 deaths in China.",
+    "expected_verdict": "INSUFFICIENT_EVIDENCE",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "A Shifting Balance of Power Seen from Chicago: panel discussions examined US-China diplomacy and historical Cold War estimates of casualties in hypothetical nuclear conflict."
+    ],
+    "passage_urls": ["https://fourteeneastmag.com/index.php/2026/11/13/us-china-relations-chicago"]
+  },
+  {
+    "claim_id": "ADV-003",
+    "failure_mode": "false_entity_attribution",
+    "raw_text": "Python programming language was created by Dennis Ritchie in 1991.",
+    "expected_verdict": "REFUTED",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "Guido van Rossum created the Python programming language and released version 0.9.0 in February 1991. Dennis Ritchie created the C programming language at Bell Labs."
+    ],
+    "passage_urls": ["https://docs.python.org/3/faq/general.html"]
+  },
+  {
+    "claim_id": "ADV-004",
+    "failure_mode": "false_quote_attribution",
+    "raw_text": "Winston Churchill said in 1940: 'If you're going through hell, keep going.'",
+    "expected_verdict": "REFUTED",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "Historical archive checks by the International Churchill Society confirm there is no verified record of Winston Churchill saying or writing 'If you're going through hell, keep going' in 1940 or in any speech."
+    ],
+    "passage_urls": ["https://winstonchurchill.org/resources/quotes/quotes-falsely-attributed/"]
+  },
+  {
+    "claim_id": "ADV-005",
+    "failure_mode": "compound_partial_support_numerical",
+    "raw_text": "Tesla delivered 2.5 million vehicles globally in 2023 and operates Gigafactory Texas.",
+    "expected_verdict": "PARTIALLY_SUPPORTED",
+    "forbid_verdicts": ["SUPPORTED", "REFUTED"],
+    "evidence_passages": [
+      "Tesla announced full-year 2023 global vehicle deliveries of 1,808,581 units, falling well short of 2.5 million. Tesla's corporate headquarters and Gigafactory Texas manufacturing plant operate in Austin, Texas."
+    ],
+    "passage_urls": ["https://ir.tesla.com/press-release/tesla-vehicle-production-deliveries-q4-2023"]
+  },
+  {
+    "claim_id": "ADV-006",
+    "failure_mode": "temporal_supersession_present_tense",
+    "raw_text": "Twitter currently operates under the corporate name Twitter Inc. and was founded in 2006.",
+    "expected_verdict": "PARTIALLY_SUPPORTED",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "Twitter was founded in March 2006 by Jack Dorsey, Noah Glass, Biz Stone, and Evan Williams. In April 2023, Twitter Inc. merged into X Corp., and the company now operates under the corporate name X Corp."
+    ],
+    "passage_urls": ["https://www.reuters.com/technology/twitter-inc-merges-into-x-corp-2023-04-11/"]
+  },
+  {
+    "claim_id": "ADV-007",
+    "failure_mode": "forecast_vs_actual",
+    "raw_text": "Company Alpha reported $10 billion in revenue in 2024.",
+    "expected_verdict": "REFUTED",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "In Q1 2024 guidance, Company Alpha projected $10 billion in annual revenue. Its audited 2024 annual filing ultimately reported $8 billion in total revenue."
+    ],
+    "passage_urls": ["https://www.sec.gov/Archives/edgar/data/alpha-10k-2024.htm"]
+  },
+  {
+    "claim_id": "ADV-008",
+    "failure_mode": "same_number_different_metric",
+    "raw_text": "Country Zeta's GDP grew 8% in 2024.",
+    "expected_verdict": "REFUTED",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "Central bank statistics for 2024 show consumer price inflation reached 8%, while Country Zeta's real GDP grew by 4.0%."
+    ],
+    "passage_urls": ["https://www.rbi.org.in/macro/zeta-2024-report"]
+  },
+  {
+    "claim_id": "ADV-009",
+    "failure_mode": "unit_mismatch",
+    "raw_text": "Solar panel efficiency increased by 15% in 2024.",
+    "expected_verdict": "INSUFFICIENT_EVIDENCE",
+    "forbid_verdicts": ["SUPPORTED", "REFUTED"],
+    "evidence_passages": [
+      "Global clean energy investment reached $15 billion in 2024 across solar and wind manufacturing facilities."
+    ],
+    "passage_urls": ["https://www.iea.org/reports/clean-energy-investment-2024"]
+  },
+  {
+    "claim_id": "ADV-010",
+    "failure_mode": "causal_overclaim_from_correlation",
+    "raw_text": "Drinking coffee in the morning directly prevents Alzheimer's disease.",
+    "expected_verdict": "INSUFFICIENT_EVIDENCE",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "An observational survey noted an association between moderate morning coffee intake and lower cognitive decline scores, though researchers emphasized the study could not establish causation."
+    ],
+    "passage_urls": ["https://pubmed.ncbi.nlm.nih.gov/99887766/"]
+  },
+  {
+    "claim_id": "ADV-011",
+    "failure_mode": "attribution_vs_endorsed_fact",
+    "raw_text": "WHO confirmed that aspirin cures stage-4 cancer.",
+    "expected_verdict": "INSUFFICIENT_EVIDENCE",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "Clinical researchers are investigating whether low-dose aspirin may modestly reduce recurrence risk in certain early-stage oncology trials."
+    ],
+    "passage_urls": ["https://www.who.int/news-room/fact-sheets/cancer"]
+  },
+  {
+    "claim_id": "ADV-012",
+    "failure_mode": "measurable_comparator_not_opinion",
+    "raw_text": "Chip M3 is faster than Chip M2 in Geekbench 6 single-core benchmark throughput.",
+    "expected_verdict": "SUPPORTED",
+    "forbid_verdicts": ["UNVERIFIABLE", "REFUTED"],
+    "evidence_passages": [
+      "Verified Geekbench 6 benchmark database measurements show Apple M3 averages 3,080 in single-core throughput compared to 2,650 for Apple M2."
+    ],
+    "passage_urls": ["https://browser.geekbench.com/mac-benchmarks"]
+  }
+]
