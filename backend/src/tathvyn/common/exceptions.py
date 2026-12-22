@@ -139,3 +139,27 @@ class BudgetExhaustedError(VeriFactException):
             status_code=408,
             details={"resource_type": resource_type, "limit": limit, "consumed": consumed},
         )
+
+
+class IdempotencyConflictError(VeriFactException):
+    """Raised when an idempotency key is reused with a different canonical request payload."""
+
+    def __init__(self, key: str) -> None:
+        super().__init__(
+            message="X-Idempotency-Key reused with mismatched canonical claim, depth, or as_of parameters.",
+            error_code="IDEMPOTENCY_KEY_MISMATCH",
+            status_code=409,
+            details={"idempotency_key": key},
+        )
+
+
+class AdmissionCapacityError(VeriFactException):
+    """Raised when bounded server concurrency or active queue capacity is reached."""
+
+    def __init__(self, message: str = "Verification admission capacity exceeded; retry shortly.") -> None:
+        super().__init__(
+            message=message,
+            error_code="ADMISSION_CAPACITY_EXCEEDED",
+            status_code=429,
+            details={},
+        )

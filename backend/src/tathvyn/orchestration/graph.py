@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -30,7 +31,7 @@ from tathvyn.common.logging import get_logger
 from tathvyn.common.models.claim import AtomicClaim
 from tathvyn.common.models.evidence import Evidence, EvidenceState
 from tathvyn.common.models.provenance import ProvenanceGroup
-from tathvyn.common.models.research import ResearchState
+from tathvyn.common.models.research import BudgetConsumption, ResearchState
 from tathvyn.common.models.source import Document, Passage
 from tathvyn.common.models.verdict import Citation, VerdictDecision
 from tathvyn.evidence.engine import EvidenceAssessmentEngine
@@ -432,6 +433,21 @@ class ResearchGraphRunner:
                         ob.error_reason = f"Search failed: {resp}"
                     continue
 
+                prov_name = getattr(resp, "provider_name", "")
+                if "+" in prov_name and not prov_name.endswith("_cached"):
+                    extra_calls = prov_name.count("+")
+                    res_id = budget.try_reserve(
+                        queries=extra_calls,
+                        estimated_usd=extra_calls * get_settings().tavily_usd_per_search,
+                        provider=prov_name,
+                        kind="parallel_search_fanout",
+                    )
+                    if res_id is not None:
+                        budget.settle_reservation(
+                            res_id,
+                            actual_usd=extra_calls * get_settings().tavily_usd_per_search,
+                        )
+
                 if ob is not None:
                     if kind == "COUNTEREVIDENCE":
                         ob.counterevidence_status = ObligationStatus.SATISFIED
@@ -690,6 +706,14 @@ class ResearchGraphRunner:
             computed_stop_reason = ResearchStopReason.EVALUATION_COMPLETE
 
         state.stop_reason = computed_stop_reason
+        state.budget_consumed = BudgetConsumption(
+            iterations_used=budget.iterations_completed,
+            search_queries_used=budget.queries_consumed,
+            documents_fetched=len(docs_by_id),
+            llm_tokens_used=budget.tokens_consumed,
+            elapsed_seconds=round(budget.elapsed_seconds, 3),
+            estimated_cost_usd=Decimal(str(round(budget.total_effective_usd, 6))),
+        )
 
         final_verdict = VerdictDecision(
             verdict=agg_result.internal_verdict,

@@ -15,6 +15,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from tathvyn.api.middleware import setup_error_handlers
 from tathvyn.api.rate_limiter import RateLimitMiddleware
 from tathvyn.api.v1.routes import router as v1_router
+from tathvyn.application.service import VerificationApplicationService
 from tathvyn.common.config import get_settings
 from tathvyn.common.logging import get_logger
 
@@ -180,12 +181,13 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="Tathvyn API",
         description="Evidence-Grounded Automated Claim Verification & Adaptive Research Platform",
-        version="1.0.0",
+        version=settings.app_version,
         docs_url=None if _is_production else "/docs",
         redoc_url=None if _is_production else "/redoc",
         openapi_url=None if _is_production else "/openapi.json",
         lifespan=lifespan,
     )
+    app.state.verification_service = VerificationApplicationService()
 
     # CORS configuration — restrict wildcard origins when credentials are enabled in production
     cors_origins = list(settings.cors_origins)

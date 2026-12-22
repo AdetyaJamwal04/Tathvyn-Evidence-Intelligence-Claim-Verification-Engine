@@ -20,10 +20,25 @@ from tathvyn.common.config import get_settings
 from tathvyn.common.logging import get_logger
 from tathvyn.retrieval.interfaces import SearchResultItem
 from tathvyn.storage.redis_client import get_redis_client
+from tathvyn.verdict.calibrator import load_calibration_params
 
 logger = get_logger("cache_manager")
 
 DEFAULT_MAX_MEMORY_ENTRIES = 5000
+_POLICY_VERSION = "opt-a-plus-v1"
+_TRANSIENT_FAILURE_STOP_REASONS = frozenset({
+    "OPERATIONAL_FAILURE",
+    "ADJUDICATION_UNAVAILABLE",
+    "BUDGET_EXHAUSTED",
+    "TIMEOUT",
+    "SYSTEM_LIMIT",
+})
+
+
+def _default_manifest_tag() -> str:
+    s = get_settings()
+    raw = f"{s.embedding_model_name}|{s.reranker_model_name}|{s.nli_model_name}|{s.llm_model_name}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
 
 
 class CacheManager:
@@ -37,15 +52,15 @@ class CacheManager:
         self._in_memory_cache: OrderedDict[str, tuple[str, float]] = OrderedDict()  # key -> (json_val, expire_time)
         self._redis_offline_until: float = 0.0
 
-    def _hash_key(self, prefix: str, raw_key: str) -> str:
+    def _hash_key(self, prefix: str, raw_key: str, *, preserve_case: bool = False) -> str:
         """Create deterministic SHA-256 cache key with namespace prefix."""
-        cleaned = raw_key.strip().lower()
+        cleaned = raw_key.strip() if preserve_case else raw_key.strip().lower()
         hashed = hashlib.sha256(cleaned.encode("utf-8")).hexdigest()
         return f"Tathvyn:cache:{prefix}:{hashed}"
 
-    async def get(self, prefix: str, key: str) -> Any | None:
+    async def get(self, prefix: str, key: str, *, preserve_case: bool = False) -> Any | None:
         """Retrieve and deserialize value from cache."""
-        cache_key = self._hash_key(prefix, key)
+        cache_key = self._hash_key(prefix, key, preserve_case=preserve_case)
 
         if self.use_redis and time.time() >= self._redis_offline_until:
             raw_val: Any = None
@@ -82,9 +97,17 @@ class CacheManager:
 
         return None
 
-    async def set(self, prefix: str, key: str, value: Any, ttl_seconds: int = 86400) -> None:
+    async def set(
+        self,
+        prefix: str,
+        key: str,
+        value: Any,
+        ttl_seconds: int = 86400,
+        *,
+        preserve_case: bool = False,
+    ) -> None:
         """Serialize and store value in cache with TTL and LRU bounds."""
-        cache_key = self._hash_key(prefix, key)
+        cache_key = self._hash_key(prefix, key, preserve_case=preserve_case)
         val_str = json.dumps(value)
 
         if self.use_redis and time.time() >= self._redis_offline_until:
@@ -111,16 +134,44 @@ class CacheManager:
     # =========================================================================
 
     @staticmethod
-    def _verdict_cache_key(normalized_claim: str, depth: str | None = None) -> str:
-        cleaned = " ".join(normalized_claim.strip().lower().split())
-        depth_tag = str(getattr(depth, "value", depth) or "default").lower()
-        return f"{cleaned}|depth={depth_tag}"
+    def _verdict_cache_key(
+        normalized_claim: str,
+        depth: str | None = None,
+        as_of: str | None = None,
+        manifest_version: str | None = None,
+        policy_version: str | None = None,
+        calibration_version: str | None = None,
+    ) -> str:
+        cleaned = " ".join(normalized_claim.strip().split())
+        depth_tag = str(getattr(depth, "value", depth) or "default").upper()
+        as_of_tag = (as_of or "latest").strip()
+        manifest_tag = manifest_version or _default_manifest_tag()
+        policy_tag = policy_version or _POLICY_VERSION
+        cal_tag = calibration_version or load_calibration_params().calibration_version
+        return (
+            f"{cleaned}|depth={depth_tag}|as_of={as_of_tag}"
+            f"|manifest={manifest_tag}|policy={policy_tag}|cal={cal_tag}"
+        )
 
     async def get_cached_verdict(
-        self, normalized_claim: str, depth: str | None = None
+        self,
+        normalized_claim: str,
+        depth: str | None = None,
+        as_of: str | None = None,
+        manifest_version: str | None = None,
+        policy_version: str | None = None,
+        calibration_version: str | None = None,
     ) -> dict[str, Any] | None:
-        """Retrieve cached claim verification payload keyed by normalized claim and depth."""
-        val = await self.get("verdict", self._verdict_cache_key(normalized_claim, depth))
+        """Retrieve cached claim verification payload keyed by case-preserving claim, depth, as_of, and versions."""
+        key = self._verdict_cache_key(
+            normalized_claim,
+            depth=depth,
+            as_of=as_of,
+            manifest_version=manifest_version,
+            policy_version=policy_version,
+            calibration_version=calibration_version,
+        )
+        val = await self.get("verdict", key, preserve_case=True)
         return val if isinstance(val, dict) else None
 
     async def set_cached_verdict(
@@ -129,13 +180,32 @@ class CacheManager:
         verdict_data: dict[str, Any],
         ttl_seconds: int = 86400,
         depth: str | None = None,
+        as_of: str | None = None,
+        manifest_version: str | None = None,
+        policy_version: str | None = None,
+        calibration_version: str | None = None,
     ) -> None:
-        """Cache claim verification payload keyed by normalized claim and depth (default TTL: 24h)."""
+        """Cache completed claim verification payload while blocking transient failure stop reasons."""
+        if verdict_data.get("stop_reason") in _TRANSIENT_FAILURE_STOP_REASONS:
+            logger.debug(
+                "skip_caching_transient_failure",
+                stop_reason=verdict_data.get("stop_reason"),
+            )
+            return
+        key = self._verdict_cache_key(
+            normalized_claim,
+            depth=depth,
+            as_of=as_of,
+            manifest_version=manifest_version,
+            policy_version=policy_version,
+            calibration_version=calibration_version,
+        )
         await self.set(
             "verdict",
-            self._verdict_cache_key(normalized_claim, depth),
+            key,
             verdict_data,
             ttl_seconds=ttl_seconds,
+            preserve_case=True,
         )
 
     async def get_cached_search_results(

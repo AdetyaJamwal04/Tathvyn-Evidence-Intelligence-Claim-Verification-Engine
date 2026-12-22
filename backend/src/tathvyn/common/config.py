@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     host: str = "0.0.0.0"
     port: int = 8000
-    app_version: str = "0.1.0"
+    app_version: str = "1.0.0"
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])
 
     # Database (PostgreSQL 16 with pgvector)
@@ -93,6 +93,7 @@ class Settings(BaseSettings):
     max_search_queries_per_claim: int = 12
     max_document_fetch_timeout_seconds: float = 8.0
     max_claim_verification_timeout_seconds: float = 25.0
+    max_concurrent_verifications: int = 8
 
 
 @lru_cache(maxsize=1)

@@ -202,3 +202,28 @@ async def test_enqueue_job_skips_in_memory_queue_when_redis_succeeds(
     await qm.enqueue_job(claim="Redis-persisted job should not duplicate locally.")
     assert len(fake.pushed) == 1
     assert qm._in_memory_queue.qsize() == 0
+
+
+@pytest.mark.asyncio
+async def test_queue_eviction_never_drops_active_queued_or_processing_jobs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify bounded in-memory eviction removes COMPLETED/FAILED jobs and protects active jobs."""
+    import tathvyn.workers.queue as queue_mod
+    from tathvyn.common.enums import ResearchDepth
+
+    monkeypatch.setattr(queue_mod, "MAX_IN_MEMORY_JOBS", 3)
+    qm = queue_mod.JobQueueManager(use_redis=False)
+
+    j1 = await qm.enqueue_job(claim="Active queued job 1", depth=ResearchDepth.FAST)
+    j2 = await qm.enqueue_job(claim="Completed job 2", depth=ResearchDepth.FAST)
+    j3 = await qm.enqueue_job(claim="Active processing job 3", depth=ResearchDepth.FAST)
+
+    await qm.update_job_status(j2.job_id, status="COMPLETED")
+    await qm.update_job_status(j3.job_id, status="PROCESSING")
+
+    j4 = await qm.enqueue_job(claim="New queued job 4", depth=ResearchDepth.FAST)
+    assert await qm.get_job_status(j1.job_id) is not None
+    assert await qm.get_job_status(j3.job_id) is not None
+    assert await qm.get_job_status(j4.job_id) is not None
+    assert await qm.get_job_status(j2.job_id) is None
