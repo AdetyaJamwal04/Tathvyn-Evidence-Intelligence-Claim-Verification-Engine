@@ -94,6 +94,8 @@ class ResearchWorker:
                     source_name=c.source_name,
                     domain=c.domain,
                     authority_class=c.authority_class,
+                    evidence_origin=c.evidence_origin,
+                    assessment_status=c.assessment_status,
                     supporting_passage=c.supporting_passage,
                 )
                 for c in decision.citations

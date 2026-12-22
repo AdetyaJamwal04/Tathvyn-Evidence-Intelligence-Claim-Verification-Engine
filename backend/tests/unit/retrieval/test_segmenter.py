@@ -49,3 +49,43 @@ def test_empty_text_segmentation() -> None:
 def test_short_sub_10_char_text_filtered() -> None:
     """Verify sub-10-character noise strings return no passages."""
     assert segment_document_text(uuid4(), "OK 404!") == []
+
+
+def test_passage_defaults_to_unknown_origin() -> None:
+    """Missing provenance defaults to UNKNOWN, never FULL_TEXT_EXTRACT."""
+    from tathvyn.common.enums import PassageOrigin
+    from tathvyn.common.models.source import Passage
+
+    p = Passage(
+        document_id=uuid4(),
+        sequence_order=0,
+        text="Valid passage content of sufficient length.",
+        char_start=0,
+        char_end=43,
+        token_count=6,
+        content_hash="abc",
+    )
+    assert p.origin == PassageOrigin.UNKNOWN
+
+
+def test_segmenter_snaps_sentence_boundaries_and_preserves_trailing_correction() -> None:
+    """Sentence snapping keeps clauses intact and retains short trailing correction."""
+    from tathvyn.common.enums import PassageOrigin
+
+    doc_id = uuid4()
+    body = " ".join([f"Context word{i} builds background detail." for i in range(25)])
+    tail = "However, independent audits completely refuted the rumor."
+    full_text = f"{body} {tail}"
+
+    passages = segment_document_text(
+        doc_id,
+        full_text,
+        target_token_size=40,
+        overlap_tokens=10,
+        origin=PassageOrigin.FULL_TEXT_EXTRACT,
+    )
+    assert len(passages) >= 2
+    assert all(p.origin == PassageOrigin.FULL_TEXT_EXTRACT for p in passages)
+    assert "completely refuted the rumor." in passages[-1].text
+    for p in passages:
+        assert full_text[p.char_start : p.char_end] == p.text

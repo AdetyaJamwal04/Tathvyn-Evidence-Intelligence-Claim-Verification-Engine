@@ -308,6 +308,7 @@ class EvidenceAssessmentEngine:
             ev = Evidence(
                 atomic_claim_id=atomic_claim.atomic_claim_id,
                 passage_id=passage.passage_id,
+                passage_origin=passage.origin,
                 relationship=relationship,
                 relevance_score=max(0.0, min(1.0, float(item.relevance_score))),
                 entailment_score=entailment_prob,

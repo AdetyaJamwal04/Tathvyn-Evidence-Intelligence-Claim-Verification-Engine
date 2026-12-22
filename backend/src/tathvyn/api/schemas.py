@@ -6,7 +6,13 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field
 
-from tathvyn.common.enums import InternalVerdict, PublicVerdict, ResearchDepth
+from tathvyn.common.enums import (
+    CitationAssessmentStatus,
+    InternalVerdict,
+    PassageOrigin,
+    PublicVerdict,
+    ResearchDepth,
+)
 
 
 class CitationSchema(BaseModel):
@@ -17,6 +23,8 @@ class CitationSchema(BaseModel):
     source_name: str
     domain: str
     authority_class: str = "PRIMARY"
+    evidence_origin: str = PassageOrigin.UNKNOWN.value
+    assessment_status: str = CitationAssessmentStatus.UNVERIFIED.value
     supporting_passage: str
 
 

@@ -95,3 +95,52 @@ def test_refuted_secondary_and_consulted_only_summary_wording() -> None:
         rationale="Insufficient.",
     )
     assert "Key sources:" not in consulted_summary
+
+
+def test_citation_separates_evidence_origin_from_assessment_status() -> None:
+    """Citations distinguish source origin (SEARCH_SNIPPET vs FULL_TEXT_EXTRACT) from assessment status."""
+    from tathvyn.common.enums import PassageOrigin
+
+    builder = GroundedExplanationBuilder()
+    doc = Document(
+        source_id=uuid4(),
+        url="https://reuters.com/world/test",
+        canonical_url="https://reuters.com/world/test",
+        content_hash="h2",
+        title="Reuters Article",
+    )
+    snippet_passage = Passage(
+        document_id=doc.document_id,
+        sequence_order=0,
+        text="Official press note reported preliminary sales of 10 million units.",
+        char_start=0,
+        char_end=66,
+        token_count=10,
+        content_hash="ph2",
+        origin=PassageOrigin.SEARCH_SNIPPET,
+    )
+    ev = Evidence(
+        atomic_claim_id=uuid4(),
+        passage_id=snippet_passage.passage_id,
+        passage_origin=PassageOrigin.SEARCH_SNIPPET,
+        relationship=EvidenceRelationship.SUPPORTS,
+    )
+
+    citations = builder.build_citations(
+        evidence_items=[ev],
+        passages_by_id={snippet_passage.passage_id: snippet_passage},
+        documents_by_id={doc.document_id: doc},
+    )
+    assert len(citations) == 1
+    assert citations[0].evidence_origin == "SEARCH_SNIPPET"
+    assert citations[0].assessment_status == "SUBSTANTIATED_SUPPORT"
+
+    consulted = builder.build_citations(
+        evidence_items=[],
+        passages_by_id={},
+        documents_by_id={doc.document_id: doc},
+    )
+    assert len(consulted) == 1
+    assert consulted[0].authority_class == "CONSULTED"
+    assert consulted[0].evidence_origin == "UNKNOWN"
+    assert consulted[0].assessment_status == "CONSULTED_NO_MATCH"

@@ -16,6 +16,7 @@ from tathvyn.common.enums import (
     AtomicClaimVerdict,
     ClaimVerifiability,
     InternalVerdict,
+    PassageOrigin,
     PublicVerdict,
     ResearchDepth,
     ResearchLoopDecision,
@@ -115,24 +116,31 @@ class ResearchGraphRunner:
                     author=fetched.author,
                     published_at=_parse_published_at(fetched.published_at),
                 )
-                # Ground passages with article title for semantic coherence
+                # Preserve exact body text offsets while carrying title in context_prefix
                 doc_text = fetched.main_text
-                if doc_title and len(doc_title.split()) >= 3 and doc_title.lower() not in doc_text[:120].lower():
-                    combined_text = f"{doc_title}. {doc_text}"
-                else:
-                    combined_text = doc_text
-
                 passages = segment_document_text(
-                    doc_id, combined_text, target_token_size=120
+                    doc_id,
+                    doc_text,
+                    target_token_size=120,
+                    origin=PassageOrigin.FULL_TEXT_EXTRACT,
+                    context_prefix=doc_title,
                 )
-                # Also include search snippet with title as high-density passage
                 snippet = getattr(item, "snippet", "") or ""
-                if snippet.strip() and doc_title:
-                    snippet_text = f"{doc_title}. {snippet}"
-                    snippet_passages = segment_document_text(doc_id, snippet_text, target_token_size=120)
-                    passages.extend(snippet_passages)
-                elif not passages and snippet.strip():
-                    passages = segment_document_text(doc_id, snippet, target_token_size=120)
+                snippet_origin = getattr(item, "origin", PassageOrigin.SEARCH_SNIPPET)
+                if not passages and snippet.strip():
+                    snippet_text = f"{doc_title}. {snippet}" if doc_title else snippet
+                    origin = (
+                        PassageOrigin.TITLE_GROUNDED_SNIPPET
+                        if doc_title and snippet_origin == PassageOrigin.SEARCH_SNIPPET
+                        else snippet_origin
+                    )
+                    passages = segment_document_text(
+                        doc_id,
+                        snippet_text,
+                        target_token_size=120,
+                        origin=origin,
+                        context_prefix=doc_title,
+                    )
 
                 return doc, passages
             except Exception as e:
@@ -142,6 +150,12 @@ class ResearchGraphRunner:
                     import hashlib
                     doc_title = title or "Web Source"
                     snippet_text = f"{doc_title}. {snippet}" if doc_title else snippet
+                    snippet_origin = getattr(item, "origin", PassageOrigin.SEARCH_SNIPPET)
+                    origin = (
+                        PassageOrigin.TITLE_GROUNDED_SNIPPET
+                        if doc_title and snippet_origin == PassageOrigin.SEARCH_SNIPPET
+                        else snippet_origin
+                    )
                     h = hashlib.sha256(snippet_text.encode("utf-8")).hexdigest()
                     doc = Document(
                         document_id=doc_id,
@@ -152,7 +166,13 @@ class ResearchGraphRunner:
                         title=doc_title,
                         author=None,
                     )
-                    passages = segment_document_text(doc_id, snippet_text, target_token_size=120)
+                    passages = segment_document_text(
+                        doc_id,
+                        snippet_text,
+                        target_token_size=120,
+                        origin=origin,
+                        context_prefix=doc_title,
+                    )
                     return doc, passages
                 return None
 

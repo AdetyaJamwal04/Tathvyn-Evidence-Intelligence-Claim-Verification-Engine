@@ -4,6 +4,8 @@ from abc import ABC, abstractmethod
 
 from pydantic import BaseModel
 
+from tathvyn.common.enums import PassageOrigin
+
 
 class SearchResultItem(BaseModel):
     """Normalized search candidate returned by a SearchProvider."""
@@ -13,6 +15,7 @@ class SearchResultItem(BaseModel):
     snippet: str
     provider_score: float = 0.0
     published_date: str | None = None
+    origin: PassageOrigin = PassageOrigin.SEARCH_SNIPPET
 
 
 class SearchResponse(BaseModel):

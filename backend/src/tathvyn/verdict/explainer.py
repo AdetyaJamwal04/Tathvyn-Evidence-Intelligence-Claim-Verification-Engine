@@ -9,7 +9,12 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from tathvyn.common.enums import InternalVerdict
+from tathvyn.common.enums import (
+    CitationAssessmentStatus,
+    EvidenceRelationship,
+    InternalVerdict,
+    PassageOrigin,
+)
 from tathvyn.common.models.evidence import Evidence
 from tathvyn.common.models.source import Document, Passage
 from tathvyn.common.models.verdict import Citation
@@ -47,6 +52,18 @@ class GroundedExplanationBuilder:
             )
             title = doc.title if doc and doc.title else domain
 
+            if ev.relationship in (EvidenceRelationship.SUPPORTS, EvidenceRelationship.PARTIALLY_SUPPORTS):
+                assess_status = CitationAssessmentStatus.SUBSTANTIATED_SUPPORT.value
+            elif ev.relationship in (
+                EvidenceRelationship.CONTRADICTS,
+                EvidenceRelationship.PARTIALLY_CONTRADICTS,
+            ):
+                assess_status = CitationAssessmentStatus.SUBSTANTIATED_CONTRADICTION.value
+            elif ev.relationship in (EvidenceRelationship.QUALIFIES, EvidenceRelationship.CONTEXTUALIZES):
+                assess_status = CitationAssessmentStatus.QUALIFIED_CONTEXT.value
+            else:
+                assess_status = CitationAssessmentStatus.UNVERIFIED.value
+
             citations.append(
                 Citation(
                     citation_id=idx,
@@ -54,6 +71,8 @@ class GroundedExplanationBuilder:
                     domain=domain,
                     url=url,
                     authority_class="PRIMARY" if any(p in domain for p in ("isro.gov.in", "nasa.gov", "pib.gov.in", ".gov")) else "SECONDARY",
+                    evidence_origin=ev.passage_origin.value,
+                    assessment_status=assess_status,
                     publication_date=doc.published_at if doc else None,
                     supporting_passage=passage.text,
                 )
@@ -79,6 +98,8 @@ class GroundedExplanationBuilder:
                         domain=domain,
                         url=doc.url,
                         authority_class="CONSULTED",
+                        evidence_origin=PassageOrigin.UNKNOWN.value,
+                        assessment_status=CitationAssessmentStatus.CONSULTED_NO_MATCH.value,
                         publication_date=doc.published_at if doc else None,
                         supporting_passage="Investigated during research; no evidence in this source corroborated the claim.",
                     )

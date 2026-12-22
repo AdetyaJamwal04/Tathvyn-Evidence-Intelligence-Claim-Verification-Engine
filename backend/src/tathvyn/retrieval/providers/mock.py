@@ -73,8 +73,8 @@ class MockDocumentFetcher(DocumentFetcher):
         return FetchedContent(
             url=url,
             canonical_url=url.split("?")[0],
-            title="NASA & Space Observatory Official Report",
-            author="Science Editorial Board",
+            title="Mock Reference Document",
+            author="Reference Editorial Board",
             published_at="2024-05-31T00:00:00Z",
             main_text=text,
             content_hash=content_hash,

@@ -77,6 +77,26 @@ class EvidenceLifecycle(StrEnum):
     USED_IN_VERDICT = "USED_IN_VERDICT"
 
 
+class PassageOrigin(StrEnum):
+    """Origin classification separating verified page extracts from search snippets."""
+
+    UNKNOWN = "UNKNOWN"
+    FULL_TEXT_EXTRACT = "FULL_TEXT_EXTRACT"
+    TITLE_GROUNDED_SNIPPET = "TITLE_GROUNDED_SNIPPET"
+    SEARCH_SNIPPET = "SEARCH_SNIPPET"
+    GROUNDING_SEGMENT = "GROUNDING_SEGMENT"
+
+
+class CitationAssessmentStatus(StrEnum):
+    """Epistemic role of a citation separate from its source passage origin."""
+
+    SUBSTANTIATED_SUPPORT = "SUBSTANTIATED_SUPPORT"
+    SUBSTANTIATED_CONTRADICTION = "SUBSTANTIATED_CONTRADICTION"
+    QUALIFIED_CONTEXT = "QUALIFIED_CONTEXT"
+    CONSULTED_NO_MATCH = "CONSULTED_NO_MATCH"
+    UNVERIFIED = "UNVERIFIED"
+
+
 class EvidenceRejectionReason(StrEnum):
     """Explicit reason for discarding candidate passage evidence."""
 

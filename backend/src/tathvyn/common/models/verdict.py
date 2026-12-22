@@ -5,7 +5,12 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field
 
-from tathvyn.common.enums import InternalVerdict, PublicVerdict
+from tathvyn.common.enums import (
+    CitationAssessmentStatus,
+    InternalVerdict,
+    PassageOrigin,
+    PublicVerdict,
+)
 
 
 class Citation(BaseModel):
@@ -16,6 +21,8 @@ class Citation(BaseModel):
     domain: str
     url: str
     authority_class: str
+    evidence_origin: str = PassageOrigin.UNKNOWN.value
+    assessment_status: str = CitationAssessmentStatus.UNVERIFIED.value
     publication_date: datetime | None = None
     supporting_passage: str
 

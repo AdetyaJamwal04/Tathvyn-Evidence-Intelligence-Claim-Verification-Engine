@@ -383,3 +383,48 @@ async def test_search_manager_filters_low_authority_social_and_meta_domains() ->
     res = await manager.search("Chandrayaan-3 landing date")
     urls = [item.url for item in res.results]
     assert urls == ["https://www.isro.gov.in/chandrayaan3"]
+
+
+@pytest.mark.asyncio
+async def test_gemini_search_provider_does_not_assign_whole_answer_to_unmatched_chunk(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Unmatched grounding chunks retain discovery URL only without pasting response.text as snippet."""
+    from types import SimpleNamespace
+
+    from tathvyn.common.enums import PassageOrigin
+    from tathvyn.retrieval.providers.gemini_search_provider import GeminiSearchProvider
+
+    fake_response = SimpleNamespace(
+        text="Generated overall answer summary that must not attach to unmatched URL.",
+        candidates=[
+            SimpleNamespace(
+                grounding_metadata=SimpleNamespace(
+                    grounding_chunks=[
+                        SimpleNamespace(web=SimpleNamespace(uri="https://matched.org/1", title="Matched")),
+                        SimpleNamespace(web=SimpleNamespace(uri="https://unmatched.org/2", title="Unmatched")),
+                    ],
+                    grounding_supports=[
+                        SimpleNamespace(
+                            segment=SimpleNamespace(text="Matched exact grounding segment."),
+                            grounding_chunk_indices=[0],
+                        )
+                    ],
+                )
+            )
+        ],
+    )
+
+    class _FakeAioModels:
+        async def generate_content(self, **kwargs: object) -> object:
+            return fake_response
+
+    provider = GeminiSearchProvider(api_key="fake-gemini-key")
+    provider._client = SimpleNamespace(aio=SimpleNamespace(models=_FakeAioModels()))
+
+    resp = await provider.search("test query", max_results=5)
+    assert len(resp.results) == 2
+    assert resp.results[0].snippet == "Matched exact grounding segment."
+    assert resp.results[0].origin == PassageOrigin.GROUNDING_SEGMENT
+    assert resp.results[1].snippet == ""
+    assert resp.results[1].origin == PassageOrigin.UNKNOWN

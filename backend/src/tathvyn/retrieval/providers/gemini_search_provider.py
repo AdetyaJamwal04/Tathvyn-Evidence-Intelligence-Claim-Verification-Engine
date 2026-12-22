@@ -8,6 +8,7 @@ import time
 from typing import Any
 
 from tathvyn.common.config import get_settings
+from tathvyn.common.enums import PassageOrigin
 from tathvyn.common.exceptions import ProviderError
 from tathvyn.common.logging import get_logger
 from tathvyn.retrieval.interfaces import SearchProvider, SearchResponse, SearchResultItem
@@ -89,9 +90,6 @@ class GeminiSearchProvider(SearchProvider):
                             chunk_snippets.setdefault(idx, []).append(seg_text)
 
                 if meta and hasattr(meta, "grounding_chunks") and meta.grounding_chunks:
-                    fallback_snippet = (
-                        response.text[:300] if response.text else "Grounded search evidence."
-                    )
                     for idx, chunk in enumerate(meta.grounding_chunks[:max_results]):
                         web = getattr(chunk, "web", None)
                         if web and hasattr(web, "uri") and web.uri:
@@ -100,9 +98,14 @@ class GeminiSearchProvider(SearchProvider):
                                 SearchResultItem(
                                     url=web.uri,
                                     title=getattr(web, "title", "Google Search Source"),
-                                    snippet=per_chunk[:400] if per_chunk else fallback_snippet,
-                                    provider_score=0.95,
+                                    snippet=per_chunk[:400] if per_chunk else "",
+                                    provider_score=0.95 if per_chunk else 0.70,
                                     published_date=None,
+                                    origin=(
+                                        PassageOrigin.GROUNDING_SEGMENT
+                                        if per_chunk
+                                        else PassageOrigin.UNKNOWN
+                                    ),
                                 )
                             )
 
