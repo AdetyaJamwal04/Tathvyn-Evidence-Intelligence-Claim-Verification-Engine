@@ -428,3 +428,54 @@ async def test_gemini_search_provider_does_not_assign_whole_answer_to_unmatched_
     assert resp.results[0].origin == PassageOrigin.GROUNDING_SEGMENT
     assert resp.results[1].snippet == ""
     assert resp.results[1].origin == PassageOrigin.UNKNOWN
+
+
+@pytest.mark.asyncio
+async def test_search_manager_empty_primary_falls_back_and_preserves_provider_namespace() -> None:
+    """Empty results from primary provider trigger fallback and do not falsely attribute primary_name."""
+    from tathvyn.retrieval.interfaces import SearchProvider, SearchResultItem
+
+    class EmptyProvider(SearchProvider):
+        @property
+        def provider_name(self) -> str:
+            return "empty_primary"
+
+        async def search(
+            self, query: str, max_results: int = 5, domain_filter: list[str] | None = None
+        ) -> SearchResponse:
+            return SearchResponse(
+                query=query, provider_name=self.provider_name, results=[], latency_ms=5, raw_results_count=0
+            )
+
+    class SecondaryProvider(SearchProvider):
+        @property
+        def provider_name(self) -> str:
+            return "secondary_live"
+
+        async def search(
+            self, query: str, max_results: int = 5, domain_filter: list[str] | None = None
+        ) -> SearchResponse:
+            return SearchResponse(
+                query=query,
+                provider_name=self.provider_name,
+                results=[
+                    SearchResultItem(
+                        url="https://apnews.com/story-1",
+                        title="AP Story",
+                        snippet="Verified wire report.",
+                        provider_score=0.9,
+                    )
+                ],
+                latency_ms=8,
+                raw_results_count=1,
+            )
+
+    manager = SearchProviderManager()
+    manager.providers = [EmptyProvider(), SecondaryProvider()]
+
+    res = await manager.search("unique empty fallback query 123", max_results=3)
+    assert res.provider_name == "secondary_live"
+    assert len(res.results) == 1
+    cached_res = await manager.search("unique empty fallback query 123", max_results=3)
+    assert "empty_primary" not in cached_res.provider_name
+    assert "secondary_live" in cached_res.provider_name

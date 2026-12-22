@@ -22,9 +22,11 @@ from tathvyn.evidence.provenance import (
 )
 from tathvyn.evidence.validators.numerical_validator import validate_numerical_consistency
 from tathvyn.evidence.validators.temporal_validator import validate_temporal_alignment
-from tathvyn.models.interfaces import NLIModel, RerankerModel
+from tathvyn.models.embedding import BGEEmbeddingModel
+from tathvyn.models.interfaces import EmbeddingModel, NLIModel, RerankerModel
 from tathvyn.models.nli import DeBERTaNLIModel
 from tathvyn.models.reranker import BGERerankerModel
+from tathvyn.retrieval.fusion import fuse_passages_hybrid_rrf
 
 # Domain-authority quality score mapping
 _DOMAIN_QUALITY_MAP: dict[str, float] = {
@@ -133,9 +135,11 @@ class EvidenceAssessmentEngine:
         self,
         reranker: RerankerModel | None = None,
         nli_model: NLIModel | None = None,
+        embedding_model: EmbeddingModel | None = None,
     ) -> None:
         self.reranker = reranker or BGERerankerModel()
         self.nli_model = nli_model or DeBERTaNLIModel()
+        self.embedding_model = embedding_model or BGEEmbeddingModel()
         self.provenance_clusterer = ProvenanceClusterer()
         self.conflict_detector = ConflictDetector()
 
@@ -169,10 +173,18 @@ class EvidenceAssessmentEngine:
             )
             return empty_state, [], []
 
-        passages_by_id = {p.passage_id: p for p in passages}
+        # 1. Hybrid BM25 + Dense Embedding RRF candidate selection before CrossEncoder reranking
+        candidate_passages = passages
+        if len(passages) > 6:
+            candidate_passages = await fuse_passages_hybrid_rrf(
+                query=atomic_claim.text,
+                passages=passages,
+                embedding_model=self.embedding_model,
+                top_n=max(24, top_k * 3),
+            )
+        passages_by_id = {p.passage_id: p for p in candidate_passages}
 
-        # 1. Rerank candidate passages against the atomic claim text
-        passage_tuples = [(str(p.passage_id), p.text) for p in passages]
+        passage_tuples = [(str(p.passage_id), p.text) for p in candidate_passages]
         reranked_items = await self.reranker.rerank(
             query=atomic_claim.text,
             passages=passage_tuples,

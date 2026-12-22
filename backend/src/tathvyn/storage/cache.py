@@ -146,16 +146,7 @@ class CacheManager:
         cached = await self.get("search", cache_key)
         if cached and isinstance(cached, list):
             try:
-                return [
-                    SearchResultItem(
-                        url=item["url"],
-                        title=item.get("title", ""),
-                        snippet=item.get("snippet", ""),
-                        provider_score=item.get("provider_score", 1.0),
-                        published_date=item.get("published_date"),
-                    )
-                    for item in cached
-                ]
+                return [SearchResultItem.model_validate(item) for item in cached]
             except Exception:
                 return None
         return None
@@ -167,18 +158,9 @@ class CacheManager:
         results: list[SearchResultItem],
         ttl_seconds: int = 43200,  # 12 hours
     ) -> None:
-        """Cache search engine results."""
+        """Cache search engine results preserving provider origin metadata."""
         cache_key = f"{provider}:{query.strip().lower()}"
-        serialized = [
-            {
-                "url": r.url,
-                "title": r.title,
-                "snippet": r.snippet,
-                "provider_score": r.provider_score,
-                "published_date": r.published_date,
-            }
-            for r in results
-        ]
+        serialized = [r.model_dump(mode="json") for r in results]
         await self.set("search", cache_key, serialized, ttl_seconds=ttl_seconds)
 
     async def get_cached_embedding(self, text: str) -> list[float] | None:

@@ -53,8 +53,9 @@ ENV HOME=/home/user \
 
 # Pre-cache transformer model weights into image so cold starts never hit HuggingFace Hub
 RUN python -c "\
-from sentence_transformers import CrossEncoder; \
+from sentence_transformers import CrossEncoder, SentenceTransformer; \
 from transformers import pipeline; \
+SentenceTransformer('BAAI/bge-small-en-v1.5'); \
 CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2'); \
 pipeline('text-classification', model='cross-encoder/nli-distilroberta-base'); \
 "

@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from tathvyn.common.enums import PassageOrigin
 
@@ -16,6 +16,7 @@ class SearchResultItem(BaseModel):
     provider_score: float = 0.0
     published_date: str | None = None
     origin: PassageOrigin = PassageOrigin.SEARCH_SNIPPET
+    discovered_by: list[str] = Field(default_factory=list)
 
 
 class SearchResponse(BaseModel):
