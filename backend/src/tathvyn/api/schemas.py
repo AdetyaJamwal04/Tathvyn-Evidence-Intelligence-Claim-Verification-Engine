@@ -25,6 +25,9 @@ class CitationSchema(BaseModel):
     authority_class: str = "PRIMARY"
     evidence_origin: str = PassageOrigin.UNKNOWN.value
     assessment_status: str = CitationAssessmentStatus.UNVERIFIED.value
+    relationship: str = "NEUTRAL"
+    verified_span: bool = True
+    atom_id: str | None = None
     supporting_passage: str
 
 

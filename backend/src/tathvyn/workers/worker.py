@@ -96,6 +96,9 @@ class ResearchWorker:
                     authority_class=c.authority_class,
                     evidence_origin=c.evidence_origin,
                     assessment_status=c.assessment_status,
+                    relationship=c.relationship,
+                    verified_span=c.verified_span,
+                    atom_id=c.atom_id,
                     supporting_passage=c.supporting_passage,
                 )
                 for c in decision.citations

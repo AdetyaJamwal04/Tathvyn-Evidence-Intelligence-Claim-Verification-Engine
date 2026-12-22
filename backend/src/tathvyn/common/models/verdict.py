@@ -23,6 +23,9 @@ class Citation(BaseModel):
     authority_class: str
     evidence_origin: str = PassageOrigin.UNKNOWN.value
     assessment_status: str = CitationAssessmentStatus.UNVERIFIED.value
+    relationship: str = "NEUTRAL"
+    verified_span: bool = True
+    atom_id: str | None = None
     publication_date: datetime | None = None
     supporting_passage: str
 
