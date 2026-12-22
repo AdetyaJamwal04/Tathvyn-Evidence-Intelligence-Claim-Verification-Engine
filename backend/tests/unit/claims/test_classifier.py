@@ -34,3 +34,22 @@ def test_normative_and_opinion_unverifiability() -> None:
     res_norm = classify_claim(normative)
     assert res_norm.primary_type == ClaimType.NORMATIVE
     assert res_norm.verifiability == ClaimVerifiability.UNVERIFIABLE
+
+
+def test_measurable_comparator_and_word_boundary_domain_matching() -> None:
+    """Objective metric comparators stay VERIFIABLE, and substring 'ai' does not match 'paintings'."""
+    comp = "Processor A is faster and better than Processor B in SPECint benchmark throughput."
+    res_comp = classify_claim(comp)
+    assert res_comp.verifiability == ClaimVerifiability.VERIFIABLE
+    assert ClaimType.COMPARATIVE in {res_comp.primary_type, *res_comp.secondary_types}
+
+    paint = "Oil paintings are inherently more meaningful than photography."
+    res_paint = classify_claim(paint)
+    assert res_paint.domain != "TECH"
+
+
+def test_mixed_factual_and_opinion_classified_partially_verifiable() -> None:
+    """Compound claim mixing verifiable revenue figure with subjective opinion is PARTIALLY_VERIFIABLE."""
+    mixed = "Film X grossed $500 million globally in 2024 and is the greatest masterpiece ever made."
+    res = classify_claim(mixed)
+    assert res.verifiability == ClaimVerifiability.PARTIALLY_VERIFIABLE

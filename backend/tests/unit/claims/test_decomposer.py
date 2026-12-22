@@ -56,3 +56,44 @@ def test_vp_conjoined_compound_decomposition() -> None:
     assert "Fleming" in atomic_claims[0].text
     assert atomic_claims[1].text.startswith("Penicillin ")
     assert "1935" in atomic_claims[1].text
+
+
+def test_decomposer_preserves_ast_operator_polarity_modality_and_truncation_flag() -> None:
+    """Decomposition captures logical operator, negation polarity, modality, and >6 clause truncation."""
+    from tathvyn.common.enums import LogicalOperator
+
+    causal_text = "Company Alpha cut prices by 10%, resulting in higher retail sales across Europe."
+    c_causal = Claim(
+        request_id=uuid4(),
+        raw_text=causal_text,
+        normalized_text=causal_text,
+        primary_type=ClaimType.CAUSAL,
+        content_hash="h_causal",
+    )
+    atoms_causal = decompose_claim(c_causal)
+    assert c_causal.logical_operator == LogicalOperator.CAUSAL_LINK
+    assert len(atoms_causal) == 2
+
+    hedged_text = "Aspirin did not cure cancer and may allegedly reduce recurrence risk."
+    c_hedged = Claim(
+        request_id=uuid4(),
+        raw_text=hedged_text,
+        normalized_text=hedged_text,
+        primary_type=ClaimType.COMPOUND,
+        content_hash="h_hedged",
+    )
+    atoms_hedged = decompose_claim(c_hedged)
+    assert atoms_hedged[0].polarity == "NEGATIVE"
+    assert atoms_hedged[1].modality == "HYPOTHETICAL"
+
+    many_clauses = "; ".join(f"Entity {i} achieved milestone number {i} in 2024" for i in range(1, 9)) + "."
+    c_many = Claim(
+        request_id=uuid4(),
+        raw_text=many_clauses,
+        normalized_text=many_clauses,
+        primary_type=ClaimType.COMPOUND,
+        content_hash="h_many",
+    )
+    atoms_many = decompose_claim(c_many)
+    assert len(atoms_many) == 6
+    assert c_many.decomposition_truncated is True

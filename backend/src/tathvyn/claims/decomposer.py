@@ -9,18 +9,61 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Literal
 
+from tathvyn.claims.classifier import classify_claim
 from tathvyn.claims.entity_extractor import extract_named_entities
 from tathvyn.claims.temporal_extractor import extract_temporal_constraints
-from tathvyn.common.enums import AtomicClaimVerdict, Materiality
+from tathvyn.common.enums import (
+    AtomicClaimVerdict,
+    ClaimVerifiability,
+    LogicalOperator,
+    Materiality,
+)
 from tathvyn.common.models.claim import AtomicClaim, Claim
+
+_CAUSAL_MARKER_RE = re.compile(
+    r"\b(?:prove|proves|proving|because|due\s+to|caused|resulting\s+in|led\s+to|which\s+led\s+to)\b",
+    re.IGNORECASE,
+)
+_DISJUNCTION_MARKER_RE = re.compile(r"\s+(?:or|either)\s+", re.IGNORECASE)
+_NEGATIVE_RE = re.compile(
+    r"\b(?:not|never|no|none|neither|nor|cannot|can't|didn't|did\s+not|does\s+not|was\s+not|were\s+not|has\s+not|have\s+not|never)\b",
+    re.IGNORECASE,
+)
+_HYPOTHETICAL_RE = re.compile(
+    r"\b(?:may|might|could|would|allegedly|reportedly|rumored|projected|forecast|estimated|if)\b",
+    re.IGNORECASE,
+)
+_REPORTED_RE = re.compile(r"\b(?:said|stated|claimed|according\s+to|reported)\b", re.IGNORECASE)
+
+
+def _infer_polarity(text: str) -> Literal["AFFIRMATIVE", "NEGATIVE"]:
+    return "NEGATIVE" if _NEGATIVE_RE.search(text) else "AFFIRMATIVE"
+
+
+def _infer_modality(text: str) -> Literal["ASSERTED", "HYPOTHETICAL", "REPORTED"]:
+    if _HYPOTHETICAL_RE.search(text):
+        return "HYPOTHETICAL"
+    if _REPORTED_RE.search(text):
+        return "REPORTED"
+    return "ASSERTED"
+
+
+def _infer_logical_operator(text: str, clause_count: int) -> LogicalOperator:
+    if _CAUSAL_MARKER_RE.search(text) and clause_count >= 2:
+        return LogicalOperator.CAUSAL_LINK
+    if clause_count >= 2:
+        if _DISJUNCTION_MARKER_RE.search(text) and " and " not in text.lower():
+            return LogicalOperator.DISJUNCTION
+        return LogicalOperator.CONJUNCTION
+    return LogicalOperator.SINGLE
 
 
 def _split_compound_clauses(text: str) -> list[str]:
-    """Split compound sentences along coordinating conjunctions, causal connectives, and semicolons."""
-    # Split on semicolons, comma-separated connectives, or coordinating conjunctions followed by a predicate clause
+    """Split compound sentences along conjunctions, causal connectives, semicolons, and relative clauses."""
     clauses = re.split(
-        r";|\s*(?:,\s*|\s+)(?:whereas|while|but also|where|wherein|proving that|which proves that|which proves|resulting in|which led to|followed by)\s+|\s*,\s*(?:and|but)\s+|\s+(?:and|but)\s+(?=[a-zA-Z0-9\s']+\b(?:is|was|are|were|has|have|had|will|can|could|did|does|reached|grew|dropped|increased|decreased)\b)",
+        r";|\s*(?:,\s*|\s+)(?:whereas|while|but\s+also|where|wherein|proving\s+that|which\s+proves\s+that|which\s+proves|resulting\s+in|which\s+led\s+to|followed\s+by)\s+|\s*,\s*(?:and|but|or)\s+|\s+(?:and|but)\s+(?=[a-zA-Z0-9\s']+\b(?:is|was|are|were|has|have|had|will|can|could|may|might|did|does|reached|grew|dropped|increased|decreased|operates)\b)",
         text,
         flags=re.IGNORECASE,
     )
@@ -38,7 +81,7 @@ def _split_compound_clauses(text: str) -> list[str]:
 
 
 def _validate_anti_hallucination(parent_text: str, atomic_propositions: list[str]) -> bool:
-    """Verify that generated atomic propositions do not introduce ungrounded entities or numbers."""
+    """Verify that generated atomic propositions do not introduce ungrounded numbers."""
     parent_numbers = set(re.findall(r"\b\d+(?:[.,]\d+)?\b", parent_text))
 
     for prop in atomic_propositions:
@@ -52,7 +95,7 @@ def _validate_anti_hallucination(parent_text: str, atomic_propositions: list[str
 def _split_shared_subject_vp(text: str) -> list[str]:
     """Split a shared-subject VP conjunction into two propositions when safe."""
     vp_split = re.search(
-        r"\s+(?:and|but)\s+(?:also\s+)?((?:is|was|are|were|has|have|had|cured|discovered|invented|created|caused|won|lost|built|wrote|killed|landed|launched|signed|joined|became|reached|dropped|grew|increased|decreased|eliminated|eradicated|produced|generated)\b.+)$",
+        r"\s+(?:and|but)\s+(?:also\s+)?((?:may\s+|might\s+|could\s+|will\s+)?(?:allegedly\s+|reportedly\s+|currently\s+)?(?:is|was|are|were|has|have|had|reduce|prevent|cure|cured|discovered|invented|created|caused|won|lost|built|wrote|killed|landed|launched|signed|joined|became|reached|dropped|grew|increased|decreased|eliminated|eradicated|produced|generated|operates)\b.+)$",
         text.strip().rstrip("."),
         flags=re.IGNORECASE,
     )
@@ -61,11 +104,11 @@ def _split_shared_subject_vp(text: str) -> list[str]:
 
     left = text[: vp_split.start()].strip().rstrip(",.")
     right_pred = vp_split.group(1).strip()
-    if len(left.split()) < 4 or len(right_pred.split()) < 4:
+    if len(left.split()) < 3 or len(right_pred.split()) < 3:
         return []
 
     subj_match = re.match(
-        r"^(.+?)\s+(?:is|was|are|were|has|have|had|[a-z]+ed|won|lost|built|wrote|became|grew)\b",
+        r"^(.+?)\s+(?:did\s+not\s+|does\s+not\s+|currently\s+)?(?:is|was|are|were|has|have|had|cure|prevent|[a-z]+ed|won|lost|built|wrote|became|grew|operates)\b",
         left,
         flags=re.IGNORECASE,
     )
@@ -81,15 +124,44 @@ def _split_shared_subject_vp(text: str) -> list[str]:
     return [c1, c2]
 
 
+def _build_atomic(
+    claim: Claim,
+    idx: int,
+    clause_text: str,
+    materiality: Materiality,
+) -> AtomicClaim:
+    temporal_info = extract_temporal_constraints(clause_text)
+    entities_info = extract_named_entities(clause_text)
+    clause_lower = clause_text.lower()
+    is_causal = bool(_CAUSAL_MARKER_RE.search(clause_text))
+    is_numerical = any(
+        w in clause_lower
+        for w in ("₹", "$", "crore", "billion", "million", "%", "metres", "meters", "km")
+    )
+    atom_cls = classify_claim(clause_text)
+    return AtomicClaim(
+        claim_id=claim.claim_id,
+        sequence_order=idx,
+        text=clause_text,
+        source_span=clause_text.rstrip("."),
+        is_atomic=True,
+        decomposition_depth=1,
+        materiality=materiality,
+        polarity=_infer_polarity(clause_text),
+        modality=_infer_modality(clause_text),
+        verifiability=atom_cls.verifiability,
+        entities=[e["text"] for e in entities_info],
+        temporal_scope={
+            t.get("raw_text", ""): str(t.get("year", "")) for t in temporal_info
+        },
+        status=AtomicClaimVerdict.INSUFFICIENT,
+        is_causal=is_causal,
+        is_comparative=is_numerical,
+    )
+
+
 def decompose_claim(claim: Claim) -> list[AtomicClaim]:
-    """Decompose a claim into independently verifiable atomic propositions.
-
-    Args:
-        claim: The parent Claim object.
-
-    Returns:
-        list[AtomicClaim]: List of atomic claims with materiality, constraints, and causal tags.
-    """
+    """Decompose a claim into independently verifiable atomic propositions with AST metadata."""
     text = claim.normalized_text.strip()
 
     candidate_clauses = _split_compound_clauses(text)
@@ -99,57 +171,25 @@ def decompose_claim(claim: Claim) -> list[AtomicClaim]:
             candidate_clauses = vp_clauses
 
     if len(candidate_clauses) <= 1 or not _validate_anti_hallucination(text, candidate_clauses):
-        temporal_info = extract_temporal_constraints(text)
-        entities_info = extract_named_entities(text)
-        text_lower = text.lower()
-        is_causal = any(w in text_lower for w in ("prove", "proves", "proving", "because", "due to", "caused"))
-        is_numerical = any(w in text_lower for w in ("₹", "$", "crore", "billion", "million", "%", "metres", "meters", "km"))
+        claim.logical_operator = (
+            LogicalOperator.CAUSAL_LINK if _CAUSAL_MARKER_RE.search(text) else LogicalOperator.SINGLE
+        )
+        claim.decomposition_truncated = False
+        atom = _build_atomic(claim, 0, text, Materiality.CRITICAL)
+        if claim.verifiability == ClaimVerifiability.UNVERIFIABLE:
+            atom.verifiability = ClaimVerifiability.UNVERIFIABLE
+        return [atom]
 
-        return [
-            AtomicClaim(
-                claim_id=claim.claim_id,
-                sequence_order=0,
-                text=text,
-                is_atomic=True,
-                decomposition_depth=1,
-                materiality=Materiality.CRITICAL,
-                entities=[e["text"] for e in entities_info],
-                temporal_scope={
-                    t.get("raw_text", ""): str(t.get("year", "")) for t in temporal_info
-                },
-                status=AtomicClaimVerdict.INSUFFICIENT,
-                is_causal=is_causal,
-                is_comparative=is_numerical,
-            )
-        ]
+    claim.logical_operator = _infer_logical_operator(text, len(candidate_clauses))
+    if len(candidate_clauses) > 6:
+        claim.decomposition_truncated = True
+    else:
+        claim.decomposition_truncated = False
 
     atomic_claims: list[AtomicClaim] = []
     for idx, clause in enumerate(candidate_clauses[:6]):
-        temporal_info = extract_temporal_constraints(clause)
-        entities_info = extract_named_entities(clause)
-        clause_lower = clause.lower()
-        is_causal = any(w in clause_lower for w in ("prove", "proves", "proving", "because", "due to", "caused"))
-        is_numerical = any(w in clause_lower for w in ("₹", "$", "crore", "billion", "million", "%", "metres", "meters", "km"))
-
         materiality = Materiality.CRITICAL if idx == 0 else Materiality.MATERIAL
-
-        atomic_claims.append(
-            AtomicClaim(
-                claim_id=claim.claim_id,
-                sequence_order=idx,
-                text=clause,
-                is_atomic=True,
-                decomposition_depth=1,
-                materiality=materiality,
-                entities=[e["text"] for e in entities_info],
-                temporal_scope={
-                    t.get("raw_text", ""): str(t.get("year", "")) for t in temporal_info
-                },
-                status=AtomicClaimVerdict.INSUFFICIENT,
-                is_causal=is_causal,
-                is_comparative=is_numerical,
-            )
-        )
+        atomic_claims.append(_build_atomic(claim, idx, clause, materiality))
 
     return atomic_claims
 

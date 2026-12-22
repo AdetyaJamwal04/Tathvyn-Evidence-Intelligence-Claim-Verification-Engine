@@ -164,6 +164,15 @@ class Materiality(StrEnum):
     CONTEXTUAL = "CONTEXTUAL"
 
 
+class LogicalOperator(StrEnum):
+    """Top-level logical composition operator across decomposed atomic propositions."""
+
+    SINGLE = "SINGLE"
+    CONJUNCTION = "CONJUNCTION"
+    DISJUNCTION = "DISJUNCTION"
+    CAUSAL_LINK = "CAUSAL_LINK"
+
+
 # ==============================================================================
 # Source Enums
 # ==============================================================================
