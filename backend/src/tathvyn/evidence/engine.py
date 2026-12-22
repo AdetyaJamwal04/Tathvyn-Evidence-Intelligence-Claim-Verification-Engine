@@ -268,54 +268,58 @@ class EvidenceAssessmentEngine:
                 contradiction_prob = max(0.88, entailment_prob)
                 entailment_prob = 0.05
 
-            # Downgrade support when passage text explicitly contradicts the claimed event year
+            # Downgrade support when passage has UNIT_MISMATCH or temporal discrepancy
             if (
                 relationship in (EvidenceRelationship.SUPPORTS, EvidenceRelationship.PARTIALLY_SUPPORTS)
-                and temp_val.status == "TEMPORAL_DISCREPANCY"
-                and temp_val.evidence_years
-                and mentions_core_topic
+                and temp_val.status in ("TEMPORAL_DISCREPANCY", "NO_EVIDENCE_TIMESTAMP")
+                and not temp_val.is_temporally_valid
             ):
-                relationship = EvidenceRelationship.CONTRADICTS
-                contradiction_prob = max(0.85, entailment_prob)
-                entailment_prob = 0.05
+                if temp_val.status == "TEMPORAL_DISCREPANCY" and (temp_val.evidence_years or temp_val.superseded) and mentions_core_topic:
+                    relationship = EvidenceRelationship.CONTRADICTS
+                    contradiction_prob = max(0.80, entailment_prob)
+                    entailment_prob = 0.05
+                else:
+                    # Missing/ambiguous timestamp downgrades support to NEUTRAL (never contradicts)
+                    relationship = EvidenceRelationship.NEUTRAL
+                    entailment_prob = min(entailment_prob, 0.25)
 
-            # Only flip weak/ambiguous support on explicit refutation phrases; preserve high-confidence entailment
-            refutation_pattern = re.compile(
-                r"\b(?:is|are|was|were)\s+(?:completely\s+|entirely\s+|demonstrably\s+|categorically\s+|a\s+widespread\s+)?(?:false|untrue|incorrect|debunked|fabricated|myth)\b|\b(?:conclusively\s+)?(?:disproven|refuted|debunked)\b|\brefuted and denied\b",
-                re.IGNORECASE,
-            )
-            if (
-                relationship in (EvidenceRelationship.SUPPORTS, EvidenceRelationship.PARTIALLY_SUPPORTS)
-                and entailment_prob < 0.80
-                and refutation_pattern.search(passage_lower)
-            ):
-                relationship = EvidenceRelationship.CONTRADICTS
-                contradiction_prob = max(0.95, entailment_prob)
-                entailment_prob = 0.02
-
-            # Enforce explicit numerical mismatches across both weak support and neutral topic-matched passages
-            if not num_val.is_compatible and num_val.validation_status == "NUMERICAL_MISMATCH":
-                if relationship in (
+            # Enforce bound numerical mismatches; UNIT_MISMATCH/missing only blocks SUPPORTS (never implies contradiction)
+            if not num_val.is_compatible:
+                if num_val.validation_status == "UNIT_MISMATCH":
+                    if relationship in (
+                        EvidenceRelationship.SUPPORTS,
+                        EvidenceRelationship.PARTIALLY_SUPPORTS,
+                    ):
+                        relationship = EvidenceRelationship.NEUTRAL
+                        entailment_prob = min(entailment_prob, 0.25)
+                elif num_val.validation_status == "NUMERICAL_MISMATCH" and num_val.is_entity_metric_bound:
+                    if relationship in (
+                        EvidenceRelationship.SUPPORTS,
+                        EvidenceRelationship.PARTIALLY_SUPPORTS,
+                    ):
+                        relationship = EvidenceRelationship.CONTRADICTS
+                        contradiction_prob = max(0.82, entailment_prob)
+                        entailment_prob = 0.05
+                    elif (
+                        relationship == EvidenceRelationship.NEUTRAL
+                        and num_val.discrepancy_ratio >= 0.50
+                        and mentions_core_topic
+                        and float(item.relevance_score) >= 0.30
+                    ):
+                        claim_terms = {
+                            w
+                            for w in re.findall(r"\b[a-z]{4,}\b", atomic_claim.text.lower())
+                            if w not in ("that", "this", "with", "were", "been", "from", "have", "will")
+                        }
+                        if sum(1 for t in claim_terms if t in passage_lower) >= 2:
+                            relationship = EvidenceRelationship.CONTRADICTS
+                            contradiction_prob = max(0.80, contradiction_prob)
+                elif num_val.validation_status in ("NUMERICAL_MISMATCH", "NO_EVIDENCE_NUMBERS") and relationship in (
                     EvidenceRelationship.SUPPORTS,
                     EvidenceRelationship.PARTIALLY_SUPPORTS,
                 ):
-                    relationship = EvidenceRelationship.CONTRADICTS
-                    contradiction_prob = max(0.90, entailment_prob)
-                    entailment_prob = 0.05
-                elif (
-                    relationship == EvidenceRelationship.NEUTRAL
-                    and num_val.discrepancy_ratio >= 0.50
-                    and mentions_core_topic
-                    and float(item.relevance_score) >= 0.30
-                ):
-                    claim_terms = {
-                        w
-                        for w in re.findall(r"\b[a-z]{4,}\b", atomic_claim.text.lower())
-                        if w not in ("that", "this", "with", "were", "been", "from", "have", "will")
-                    }
-                    if sum(1 for t in claim_terms if t in passage_lower) >= 2:
-                        relationship = EvidenceRelationship.CONTRADICTS
-                        contradiction_prob = max(0.85, contradiction_prob)
+                    relationship = EvidenceRelationship.NEUTRAL
+                    entailment_prob = min(entailment_prob, 0.30)
 
             ev = Evidence(
                 atomic_claim_id=atomic_claim.atomic_claim_id,
@@ -328,6 +332,7 @@ class EvidenceAssessmentEngine:
                 source_quality_score=_get_source_quality_score(doc),
                 independence_score=1.0,
                 temporal_validity_status=temp_val.status,
+                numerical_validation_status=num_val.validation_status,
             )
             evidence_items.append(ev)
 

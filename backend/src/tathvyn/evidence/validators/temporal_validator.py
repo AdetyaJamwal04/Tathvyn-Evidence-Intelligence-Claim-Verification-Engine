@@ -1,12 +1,21 @@
-"""Temporal Overlap and Expiration Validator.
+"""Temporal Interval, Freshness, and Supersession Validator."""
 
-Compares document publication dates and historical event mentions against the
-claim's required temporal interval to ensure evidence temporal validity.
-"""
+from __future__ import annotations
 
+import re
 from typing import NamedTuple
 
 from tathvyn.claims.temporal_extractor import extract_temporal_constraints
+
+_INTERVAL_RE = re.compile(r"\bbetween\s+(\d{4})\s+and\s+(\d{4})\b", re.IGNORECASE)
+_FRESHNESS_CRITICAL_RE = re.compile(
+    r"\b(?:currently|now\s+(?:operates|serves|holds|leads)|is\s+(?:currently|serving\s+as|the\s+current)|operates\s+under|remains\s+the)\b",
+    re.IGNORECASE,
+)
+_SUPERSESSION_RE = re.compile(
+    r"\b(?:merged\s+into|rebranded\s+(?:to|as)|renamed\s+(?:to|as)|succeeded\s+by|succeeded\s+\w+|stepped\s+down|formerly\s+(?:called|known|served)|until\s+(?:january|february|march|april|may|june|july|august|september|october|november|december)?\s*\d{4}|no\s+longer\s+(?:operates|serves|is))\b",
+    re.IGNORECASE,
+)
 
 
 class TemporalValidationResult(NamedTuple):
@@ -16,31 +25,49 @@ class TemporalValidationResult(NamedTuple):
     status: str
     claim_years: list[int]
     evidence_years: list[int]
+    superseded: bool = False
+
+
+def _expand_years_and_intervals(text: str) -> list[int]:
+    years = [i["year"] for i in extract_temporal_constraints(text) if "year" in i]
+    for m in _INTERVAL_RE.finditer(text):
+        start_y, end_y = int(m.group(1)), int(m.group(2))
+        if start_y <= end_y and (end_y - start_y) <= 25:
+            for yr in range(start_y, end_y + 1):
+                if yr not in years:
+                    years.append(yr)
+    return years
 
 
 def validate_temporal_alignment(
     claim_text: str,
     evidence_text: str,
     evidence_published_year: int | None = None,
+    as_of_year: int | None = None,
 ) -> TemporalValidationResult:
-    """Validate whether an evidence passage aligns temporally with the claim.
+    """Validate event intervals, pre-event publication dates, freshness, and supersession."""
+    c_years = _expand_years_and_intervals(claim_text)
+    e_years = _expand_years_and_intervals(evidence_text)
+    is_freshness = bool(_FRESHNESS_CRITICAL_RE.search(claim_text))
 
-    Args:
-        claim_text: The atomic claim text.
-        evidence_text: The passage text.
-        evidence_published_year: Optional document publication year.
+    # Supersession check for present-status / current officeholder / corporate-name claims
+    if is_freshness and _SUPERSESSION_RE.search(evidence_text):
+        return TemporalValidationResult(
+            is_temporally_valid=False,
+            status="TEMPORAL_DISCREPANCY",
+            claim_years=c_years or ([as_of_year] if as_of_year else []),
+            evidence_years=e_years,
+            superseded=True,
+        )
 
-    Returns:
-        TemporalValidationResult: Validity boolean and status.
-    """
-    c_intervals = extract_temporal_constraints(claim_text)
-    e_intervals = extract_temporal_constraints(evidence_text)
-
-    c_years = [i["year"] for i in c_intervals if "year" in i]
-    e_years = [i["year"] for i in e_intervals if "year" in i]
-
-    # If claim doesn't specify a specific year or time period, temporal check passes
     if not c_years:
+        if is_freshness and not e_years and evidence_published_year is None:
+            return TemporalValidationResult(
+                is_temporally_valid=False,
+                status="NO_EVIDENCE_TIMESTAMP",
+                claim_years=[],
+                evidence_years=[],
+            )
         return TemporalValidationResult(
             is_temporally_valid=True,
             status="UNCONSTRAINED_TEMPORAL",
@@ -48,7 +75,6 @@ def validate_temporal_alignment(
             evidence_years=e_years,
         )
 
-    # Match claim event years strictly against explicit years in evidence text
     if e_years:
         has_overlap = any(cy in e_years for cy in c_years)
         status = "VALID" if has_overlap else "TEMPORAL_DISCREPANCY"
@@ -59,7 +85,6 @@ def validate_temporal_alignment(
             evidence_years=e_years,
         )
 
-    # When passage has no inline years, a document published strictly before the claimed event year cannot corroborate it
     if evidence_published_year is not None and evidence_published_year < min(c_years):
         return TemporalValidationResult(
             is_temporally_valid=False,
@@ -69,7 +94,7 @@ def validate_temporal_alignment(
         )
 
     return TemporalValidationResult(
-        is_temporally_valid=True,
+        is_temporally_valid=not is_freshness,
         status="NO_EVIDENCE_TIMESTAMP",
         claim_years=c_years,
         evidence_years=[],

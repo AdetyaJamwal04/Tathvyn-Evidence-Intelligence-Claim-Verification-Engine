@@ -23,6 +23,7 @@ class Evidence(BaseModel):
     source_quality_score: float = Field(default=0.5, ge=0.0, le=1.0)
     independence_score: float = Field(default=1.0, ge=0.0, le=1.0)
     temporal_validity_status: str = "VALID"
+    numerical_validation_status: str = "UNCHECKED"
     assessment_version: str = "1.0.0"
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 

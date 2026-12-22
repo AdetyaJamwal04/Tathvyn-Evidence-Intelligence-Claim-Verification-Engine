@@ -50,3 +50,38 @@ def test_indian_and_international_unit_scaling() -> None:
     assert validate_numerical_consistency("Project cost 10 crore.", "Project cost 100 million.").is_compatible is True
     assert validate_numerical_consistency("Project cost 10 crore.", "Project cost 10 lakh.").is_compatible is False
     assert validate_numerical_consistency("Raised 100M.", "Raised 500M.").is_compatible is False
+
+
+def test_cross_unit_and_metric_binding_prevents_false_matches() -> None:
+    """Percent vs currency must fail as UNIT_MISMATCH, and 8% inflation cannot validate 8% GDP."""
+    unit_res = validate_numerical_consistency(
+        "Solar panel efficiency increased by 15% in 2024.",
+        "Global clean energy investment reached $15 billion in 2024.",
+    )
+    assert unit_res.is_compatible is False
+    assert unit_res.validation_status == "UNIT_MISMATCH"
+
+    metric_res = validate_numerical_consistency(
+        "Country Zeta's GDP grew 8% in 2024.",
+        "Statistics show consumer price inflation reached 8%, while Country Zeta's real GDP grew by 4.0%.",
+    )
+    assert metric_res.is_compatible is False
+    assert metric_res.validation_status == "NUMERICAL_MISMATCH"
+    assert metric_res.is_entity_metric_bound is True
+
+
+def test_version_numbers_ignored_and_missing_evidence_numbers_not_valid() -> None:
+    """Product/benchmark identifiers (Geekbench 6) are skipped, and absent numbers are not compatible."""
+    bench_res = validate_numerical_consistency(
+        "Chip M3 is faster than Chip M2 in Geekbench 6 single-core benchmark.",
+        "Geekbench 6 database shows Apple M3 averages 3,080 compared to 2,650 for M2.",
+    )
+    assert bench_res.is_compatible is True
+    assert bench_res.validation_status == "NO_NUMERICAL_ASSERTION"
+
+    absent_res = validate_numerical_consistency(
+        "Company X produced 500 cars in 2024.",
+        "Company X announced plans to expand European operations.",
+    )
+    assert absent_res.is_compatible is False
+    assert absent_res.validation_status == "NO_EVIDENCE_NUMBERS"

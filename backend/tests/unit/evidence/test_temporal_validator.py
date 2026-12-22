@@ -49,3 +49,28 @@ def test_published_year_does_not_mask_event_year_mismatch() -> None:
     )
     assert result.is_temporally_valid is False
     assert result.status == "TEMPORAL_DISCREPANCY"
+
+
+def test_present_tense_supersession_and_interval_overlap() -> None:
+    """Current-status claims fail against superseded corporate/office history; intervals overlap cleanly."""
+    superseded = validate_temporal_alignment(
+        "Twitter currently operates under the corporate name Twitter Inc.",
+        "Twitter Inc. merged into X Corp. in 2023 and the company now operates under X Corp.",
+    )
+    assert superseded.is_temporally_valid is False
+    assert superseded.status == "TEMPORAL_DISCREPANCY"
+
+    fresh_undated = validate_temporal_alignment(
+        "Bob Chapek is currently serving as CEO of Disney.",
+        "Bob Chapek oversees theme park expansion plans.",
+        evidence_published_year=None,
+    )
+    assert fresh_undated.is_temporally_valid is False
+    assert fresh_undated.status == "NO_EVIDENCE_TIMESTAMP"
+
+    interval_ok = validate_temporal_alignment(
+        "Construction occurred between 2020 and 2022.",
+        "Phase two structural work concluded in 2021.",
+    )
+    assert interval_ok.is_temporally_valid is True
+    assert interval_ok.status == "VALID"
