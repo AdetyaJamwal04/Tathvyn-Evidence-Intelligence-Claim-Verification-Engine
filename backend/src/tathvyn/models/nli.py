@@ -28,6 +28,26 @@ from tathvyn.models.manifest import (
 logger = get_logger("nli_model")
 
 
+_DOMINANCE_MARGIN = 0.15
+_MAX_NLI_TOKENS = 512
+
+
+def _measure_pair_tokens(pipe: Any, premise: str, hypothesis: str) -> tuple[bool, int | None]:
+    """Measure exact tokenizer token count and detect 512-token truncation."""
+    tok = getattr(pipe, "tokenizer", None)
+    if tok is None:
+        return False, None
+    try:
+        encoded = tok(premise, hypothesis, truncation=False, add_special_tokens=True)
+        input_ids = encoded.get("input_ids") if isinstance(encoded, dict) else getattr(encoded, "input_ids", None)
+        if isinstance(input_ids, list):
+            count = len(input_ids)
+            return count > _MAX_NLI_TOKENS, count
+    except Exception:
+        return False, None
+    return False, None
+
+
 def _extract_label_map(pipe: Any) -> dict[int, str]:
     """Read id2label mapping from loaded HF pipeline config when available."""
     raw = getattr(getattr(getattr(pipe, "model", None), "config", None), "id2label", None)
@@ -184,8 +204,13 @@ class DeBERTaNLIModel(NLIModel):
                 entailment_p, neutral_p, contradiction_p = _resolve_nli_probs(
                     raw_outputs, label_map
                 )
+                truncated, token_count = _measure_pair_tokens(pipe, premise, hypothesis)
                 return self._map_probabilities_to_relationship(
-                    entailment_p, contradiction_p, neutral_p
+                    entailment_p,
+                    contradiction_p,
+                    neutral_p,
+                    truncated=truncated,
+                    input_token_count=token_count,
                 )
             except Exception as e:
                 logger.warning("Inference error in NLI model, falling back", error=str(e))
@@ -210,14 +235,23 @@ class DeBERTaNLIModel(NLIModel):
                     )
                 label_map = _extract_label_map(pipe)
                 results = []
-                for out in outputs:
+                for (p, h), out in zip(pairs, outputs, strict=False):
                     raw_out = (
                         out[0]
                         if isinstance(out, list) and len(out) > 0 and isinstance(out[0], list)
                         else out
                     )
                     ent, neu, con = _resolve_nli_probs(raw_out, label_map)
-                    results.append(self._map_probabilities_to_relationship(ent, con, neu))
+                    truncated, token_count = _measure_pair_tokens(pipe, p, h)
+                    results.append(
+                        self._map_probabilities_to_relationship(
+                            ent,
+                            con,
+                            neu,
+                            truncated=truncated,
+                            input_token_count=token_count,
+                        )
+                    )
                 return results
             except Exception as e:
                 logger.warning("Batch NLI inference failed, using fallback", error=str(e))
@@ -229,15 +263,20 @@ class DeBERTaNLIModel(NLIModel):
         entailment_prob: float,
         contradiction_prob: float,
         neutral_prob: float,
+        truncated: bool = False,
+        input_token_count: int | None = None,
     ) -> StanceScoreResult:
-        """Map 3-way probabilities to canonical EvidenceRelationship enum."""
-        if contradiction_prob >= 0.65 and contradiction_prob > neutral_prob:
+        """Map 3-way probabilities with explicit dominance margins over both competing classes."""
+        ent_dom = min(entailment_prob - neutral_prob, entailment_prob - contradiction_prob)
+        con_dom = min(contradiction_prob - neutral_prob, contradiction_prob - entailment_prob)
+
+        if contradiction_prob >= 0.65 and con_dom >= _DOMINANCE_MARGIN:
             rel = EvidenceRelationship.CONTRADICTS
-        elif contradiction_prob >= 0.50 and contradiction_prob > entailment_prob and contradiction_prob > neutral_prob:
+        elif contradiction_prob >= 0.50 and con_dom >= _DOMINANCE_MARGIN:
             rel = EvidenceRelationship.PARTIALLY_CONTRADICTS
-        elif entailment_prob >= 0.55:
+        elif entailment_prob >= 0.65 and ent_dom >= _DOMINANCE_MARGIN:
             rel = EvidenceRelationship.SUPPORTS
-        elif entailment_prob >= 0.35:
+        elif entailment_prob >= 0.45 and ent_dom >= _DOMINANCE_MARGIN:
             rel = EvidenceRelationship.PARTIALLY_SUPPORTS
         else:
             rel = EvidenceRelationship.NEUTRAL
@@ -247,6 +286,10 @@ class DeBERTaNLIModel(NLIModel):
             entailment_prob=entailment_prob,
             contradiction_prob=contradiction_prob,
             neutral_prob=neutral_prob,
+            inference_mode="LOCAL_NEURAL",
+            direction="PREMISE_TO_HYPOTHESIS",
+            truncated=truncated,
+            input_token_count=input_token_count,
         )
 
     def _deterministic_fallback_stance(
@@ -254,41 +297,20 @@ class DeBERTaNLIModel(NLIModel):
         premise: str,
         hypothesis: str,
     ) -> StanceScoreResult:
-        """Rule-based lexical polarity fallback when DeBERTa is unavailable."""
-        p_lower = premise.lower()
-        h_lower = hypothesis.lower()
-
-        negation_terms = [" not ", " never ", " no ", " refuted ", " debunked ", " false "]
-        contradiction_signals = ["however", "contrary to", "despite", "refuted by", "in contrast"]
-
-        has_negation_premise = any(term in p_lower for term in negation_terms)
-        has_negation_hyp = any(term in h_lower for term in negation_terms)
-        has_contradiction_signal = any(sig in p_lower for sig in contradiction_signals)
-
-        shared_tokens = set(p_lower.split()) & set(h_lower.split())
-        overlap_ratio = len(shared_tokens) / max(len(h_lower.split()), 1)
-
-        if has_contradiction_signal or (has_negation_premise != has_negation_hyp):
-            return StanceScoreResult(
-                relationship=EvidenceRelationship.CONTRADICTS,
-                entailment_prob=0.10,
-                contradiction_prob=0.75,
-                neutral_prob=0.15,
-            )
-        elif overlap_ratio > 0.35:
-            return StanceScoreResult(
-                relationship=EvidenceRelationship.SUPPORTS,
-                entailment_prob=0.80,
-                contradiction_prob=0.08,
-                neutral_prob=0.12,
-            )
-        else:
-            return StanceScoreResult(
-                relationship=EvidenceRelationship.NEUTRAL,
-                entailment_prob=0.20,
-                contradiction_prob=0.15,
-                neutral_prob=0.65,
-            )
+        """Fail-closed neutral stance when neural NLI weights or runtime fail."""
+        logger.warning(
+            "NLI model unavailable; returning fail-closed NEUTRAL stance without lexical promotion",
+            premise_len=len(premise),
+            hypothesis_len=len(hypothesis),
+        )
+        return StanceScoreResult(
+            relationship=EvidenceRelationship.NEUTRAL,
+            entailment_prob=0.0,
+            contradiction_prob=0.0,
+            neutral_prob=1.0,
+            inference_mode="UNAVAILABLE",
+            direction="PREMISE_TO_HYPOTHESIS",
+        )
 
 
 TransformerNLIAdapter = DeBERTaNLIModel
