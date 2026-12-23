@@ -30,7 +30,7 @@ This guide details the zero-budget production deployment runbook for **Tathvyn**
 * **Backend**: Hosted on Google Cloud Run (`tathvyn-backend`, `us-central1`) with `--min-instances 0`, `--max-instances 1`, `--cpu-throttling`, `--cpu 2`, `--memory 2Gi` (or `4Gi` if needed), and in-memory caching/queue fallback (no paid Redis or Cloud SQL instances).
 * **Resilient Multi-Provider Retrieval**:
   1. **Tavily Search API** (`TAVILY_API_KEY`)
-  2. **Gemini Google Search Grounding** (`gemini-2.5-flash` via `google-genai`)
+  2. **Gemini Google Search Grounding** (`gemini-3.5-flash-lite` via `google-genai`)
   3. **DuckDuckGo Search Provider** (zero-key web fallback)
   4. **Brave Search Provider** (`BRAVE_SEARCH_API_KEY`)
 * **Secrets**: Stored in Google Secret Manager and mounted at runtime (`backend/.gcloudignore` excludes `.env*`).

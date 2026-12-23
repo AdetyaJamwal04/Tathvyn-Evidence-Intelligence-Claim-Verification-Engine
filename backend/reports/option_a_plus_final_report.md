@@ -1,105 +1,114 @@
-# Tathvyn Option A+ Epistemic Remediation — Final Evaluation & Traceability Report
+# Tathvyn Option A+ Epistemic Remediation — Final Evaluation, Post-Validation Audit & Traceability Report
 
-**Date:** 2026-12-23 | **Branch:** `fix/option-a-plus-epistemic-remediation` | **App Version:** `1.0.0` | **Preserved Historical Artifacts:** [`benchmark_report_v1.md`](benchmark_report_v1.md), [`baseline_adversarial_v1.md`](baseline_adversarial_v1.md) (both kept unaltered)
+**Date:** 2026-12-23 | **Branch:** `fix/option-a-plus-epistemic-remediation` | **App Version:** `1.0.0` | **Adjudicator Model:** `gemini-3.5-flash-lite` | **Preserved Artifacts:** [`benchmark_report_v1.md`](benchmark_report_v1.md), [`baseline_adversarial_v1.md`](baseline_adversarial_v1.md), [`adversarial_holdout_v1.json`](../tests/benchmarks/data/adversarial_holdout_v1.json) (all `git diff` empty / unaltered)
 
 > [!IMPORTANT]
-> **Live Credential Blocker Disclosure (Amendment 8 & 9):** Runtime `GEMINI_API_KEY` validation against `generativelanguage.googleapis.com` returned `HTTP 400 INVALID_ARGUMENT (API_KEY_INVALID)`. In strict compliance with Amendments 3, 8, and 9, all validation requiring live **Gemini** contextual reasoning (`Track C Hybrid`, `HOLD-009` unblocked certification, and `Track E` live Gemini adjudication) is recorded as **`BLOCKED`** — never declared passed via mocks or replay. Conversely, **Tathvyn's fail-closed abstention safety** (`0/12` false `SUPPORTED` on `ADV12`, `0%` selective risk on un-adjudicated runs, and `INSUFFICIENT_EVIDENCE` on the live Tavily canary `"rahul gandhi killed narendra modi"`) was directly verified against live API errors.
+> **Evaluation Cutoff & Budget Gate Disclosure:**
+> Live Gemini + Tavily measurements in Sections 1–4 reflect the **pre-post-remediation hybrid run (`1465e20` + Secret Manager unblock / model update)**. No additional billable Gemini or Tavily inference was executed after the post-validation offline fixes (`verdict/sufficiency.py`, `claims/decomposer.py`, `evidence/conflict_detector.py`, `verdict/atomic_evaluator.py`, `claims/classifier.py`, `orchestration/budget.py`, `evaluation/metrics.py`). Post-fix improvements are strictly verified **offline ($0 API spend)** across `281` unit/replay tests and local NLI/BGE pipeline runs; live hybrid re-validation on `SEED50`/`CAL18`/`ADV12` and initial evaluation of the fresh independent [`adversarial_holdout_v2.json`](../tests/benchmarks/data/adversarial_holdout_v2.json) require explicit additional budget approval.
 
 ---
 
-## 1. Separated 5-Layer Evaluation Matrix & Baseline Comparison
+## 1. Separated 5-Layer Evaluation Matrix (With Uncertainty Bounds & `N/A` Undefined Metrics)
 
-| Split / Track | Pre-Remediation Baseline (`16dccbb`) | Option A+ Fail-Closed Real Engine (`7a0d3c9`) | Option A+ Track B Replay / Integration | Status & Epistemic Notes |
-| :--- | :--- | :--- | :--- | :--- |
-| **`benchmark_seed_v1.json` (50 claims)** | `acc=76.0%`, `F1=77.1%`, `ECE=0.2177`, `Brier=0.2365` | `acc=18.0%`, `cov=0.0%`, `risk=0.0%`, `op_err=44` (`ADJUDICATION_UNAVAILABLE`), `p50=590.8ms` | `SEED50_REPLAY` (passthrough): `acc=68.0%`, `F1=65.5%`, `cov=64.0%`, `risk=21.9%`, `Brier=0.1986`, `p50=72.8ms` | Empirical items safely abstained without valid Gemini key (`0%` wrong definitive verdicts). |
-| **`calibration_split_v1.json` (18 claims)** | `acc=94.4%`, `F1=93.1%`, `ECE=0.1558`, `Brier=0.0772` | `acc=27.8%`, `cov=0.0%`, `risk=0.0%`, `op_err=14`, `p50=371.3ms` | `CAL18_REPLAY` (passthrough): `acc=88.9%`, `F1=86.5%`, `ECE=0.1753`, `Brier=0.0909`, `risk=0.0%` | Calibration params `T=0.8, suff_floor=0.8, suff_span=0.2` fitted solely on this split (`calibration_params_v1.json`). |
-| **`adversarial_baseline_v1.json` (12 traps)** | `acc=25.0%`, `F1=18.8%`, `ECE=0.8651`, `Brier=0.7491` (**`8/12` forbidden hits**) | **`acc=41.7%`, `risk=0.0%`, `forbidden_hits=0/12`** (`11` `ADJUDICATION_UNAVAILABLE`, `p50=593.5ms`) | **Track B Replay (`test_replay_eval.py`): `12/12` passed (`0/12` forbidden hits)**; local NLI passthrough alone still hits `4/12` errors (proving Gemini step necessity) | Fail-closed + canonical replay both eliminate all `8/12` pre-remediation forbidden disasters. |
-| **`adversarial_holdout_v1.json` (10 frozen)** | `acc=40.0%`, `F1=26.9%`, `ECE=0.4083`, `Brier=0.3957` | `risk=0.0%`, `op_err=9`; **`9/10` pass**, **`HOLD-009` `BLOCKED`** (`ADJUDICATION_UNAVAILABLE`) | Local NLI passthrough: `acc=40.0%`, `forbidden=4/10` (proving contextual adjudication required) | Evaluated once cleanly; `HOLD-009` honestly skipped as `BLOCKED` without valid Gemini key. |
-| **Track E Live Smoke (`@pytest.mark.live_eval`)** | Live `"rahul gandhi killed narendra modi"` emitted `LIKELY TRUE (56%)` | **Tavily live (`2` queries, `10` docs, `$0.009966`, `5,247.5ms`) -> `INSUFFICIENT_EVIDENCE` (`conf=0.1813`, `abstention=0.9063`, `stop_reason=ADJUDICATION_UNAVAILABLE`)** | Subjective canary `"Chocolate ice cream..."`: `UNVERIFIABLE` (`$0.00`, `suff=0.0`, `sufficiency_applicable=False`) | **Live Tavily PASS**, live SVO trap fail-closed PASS; live Gemini corroboration **`BLOCKED`** (`API_KEY_INVALID`). |
+All evaluation tracks remain strictly separated. Undefined ratios (`0/0`: selective risk or definitive precision when `coverage = 0.0`, false support/refutation rate when positive/negative prediction count is `0`) are reported strictly as **`N/A`**, never `0.0`. Binomial 95% Wilson score confidence intervals accompany every split accuracy.
 
----
-
-## 2. Measured System Telemetry, Resource Footprint & Cost
-
-- **Cold-Start Latency (Local CPU, all 3 HuggingFace models warmed sequentially):** `10.562s` (`ClaimIntelligencePipeline=0.0s`, `BAAI/bge-small-en-v1.5=7.236s`, `cross-encoder/ms-marco-MiniLM-L-6-v2=0.119s`, `cross-encoder/nli-distilroberta-base=3.207s`).
-- **Measured Process RSS (`kernel32.K32GetProcessMemoryInfo`):**
-  - Baseline import: `76.1 MB` RSS (`76.1 MB` Peak)
-  - Post-warmup (all 3 models loaded): `763.4 MB` RSS (`763.4 MB` Peak)
-  - Peak after 90+ split evaluations, 4x concurrent runs & live Canary: **`1,179.7 MB` Peak RSS** (`1,086.3 MB` steady working set) — **`868.3 MB` headroom** within the Cloud Run `2,048 MB` ceiling.
-- **4x Concurrency Behavior:** `4` concurrent `execute_sync` runs completed cleanly in `436.5ms` under `asyncio.Semaphore(1)` CPU serialization and bounded admission (`max_concurrent_verifications=8`).
-- **API Cost & Quota Handling:** Single live `FAST` SVO canary run settled **`$0.009966`** (`2` Tavily searches settled + Gemini `400 API_KEY_INVALID` cleanly trapped with `$0` unrecorded retry leaks and `ADJUDICATION_UNAVAILABLE` stop reason).
-- **Automated Verification Suites (`7a0d3c9` + `T18`):**
-  - Backend Unit (`tests/unit/`): **`263` tests** passing (`test_security_regression`, `test_transport_parity`, `test_metrics`, etc.)
-  - Offline Eval Tracks B/C/D (`tests/eval/ -m "not live_eval"`): **`33` passed, `1` skipped (`BLOCKED` `HOLD-009`), `0` failed (`3` `live_eval` deselected)**
-  - Static Analysis: **`mypy src/ tests/ scripts/collect_final_telemetry.py` = `0` errors across `163` files**, **`ruff check .` = `0` warnings**
-  - Frontend: **`5/5` Node unit tests passing**, **`vite build` succeeded**
+| Split (`N`) | Mode | Accuracy (`num/den`) | 95% Wilson CI | Macro-F1 | Coverage (`def/N`) | Definitive Prec (`corr/def`) | Selective Risk (`wrong/def`) | ECE | Brier (Corr) |
+|---|---|---:|---|---:|---:|---:|---:|---:|---:|
+| **`SEED50` (`50`)** | Pre-Remediation (`16dccbb`) | `0.7600` (`38/50`) | `[0.6259, 0.8570]` | `0.771` | `—` | `—` | `—` | `0.2177` | `0.2365` |
+| **`SEED50` (`50`)** | Fail-Closed Real (`API_KEY_INVALID`) | `0.1800` (`9/50`) | `[0.0977, 0.3080]` | `0.217` | `0.0000` (`0/50`) | `N/A` (`0/0`) | **`N/A`** (`0/0`) | `0.075` | `0.0948` |
+| **`SEED50` (`50`)** | NLI-Only (Pre-Post-Fix) | `0.6800` (`34/50`) | `[0.5419, 0.7924]` | `0.6551` | `0.6400` (`32/50`) | `0.7812` (`25/32`) | `0.2188` (`7/32`) | `0.1892` | `0.1986` |
+| **`SEED50` (`50`)** | **Real Hybrid (`gemini-3.5-flash-lite`)** | `0.4800` (`24/50`) | `[0.3480, 0.6149]` | `0.4899` | `0.3400` (`17/50`) | **`0.8824` (`15/17`)** | **`0.1176` (`2/17`)** | **`0.0598`** | **`0.1127`** |
+| **`SEED50` (`50`)** | **NLI-Only (Post-Fix Offline, $0)** | **`0.7400` (`37/50`)** | `[0.6045, 0.8413]` | **`0.7477`** | `0.6800` (`34/50`) | `0.7941` (`27/34`) | `0.2059` (`7/34`) | `0.1815` | `0.1974` |
+| **`CAL18` (`18`)** | NLI-Only (Pre-Post-Fix) | `0.8889` (`16/18`) | `[0.6720, 0.9690]` | `0.8648` | `0.6111` (`11/18`) | `1.0000` (`11/11`) | `0.0000` (`0/11`) | `0.1753` | `0.0909` |
+| **`CAL18` (`18`)** | **Real Hybrid (`gemini-3.5-flash-lite`)** | `0.6111` (`11/18`) | `[0.3862, 0.7970]` | `0.6441` | `0.3333` (`6/18`) | **`1.0000` (`6/6`)** | **`0.0000` (`0/6`)** | **`0.0957`** | `0.0948` |
+| **`CAL18` (`18`)** | **NLI-Only (Post-Fix Offline, $0)** | **`0.9444` (`17/18`)** | `[0.7424, 0.9901]` | **`0.9314`** | `0.6667` (`12/18`) | `1.0000` (`12/12`) | `0.0000` (`0/12`) | `0.1597` | `0.0853` |
+| **`ADV12` (`12`)** | Pre-Remediation (`16dccbb`) | `0.2500` (`3/12`) | `[0.0889, 0.5323]` | `0.188` | `—` | `—` | `8/12` traps failed | `0.8651` | `0.7491` |
+| **`ADV12` (`12`)** | Fail-Closed Real (`API_KEY_INVALID`) | `0.4167` (`5/12`) | `[0.1933, 0.6805]` | `0.147` | `0.0000` (`0/12`) | `N/A` (`0/0`) | **`N/A`** (`0/0`) | `0.2354` | `0.2985` |
+| **`ADV12` (`12`)** | Track B Recorded Replay (`$0`) | — | — | — | — | — | `0/12` forbidden | — | — |
+| **`ADV12` (`12`)** | NLI-Only (Both Offline Runs) | `0.5833` (`7/12`) | `[0.3195, 0.8067]` | `0.4940` | `0.5000` (`6/12`) | `0.3333` (`2/6`) | `0.6667` (`4/6`) | `0.6580` | `0.5908` |
+| **`ADV12` (`12`)** | **Real Hybrid (`gemini-3.5-flash-lite`)** | **`0.7500` (`9/12`)** | `[0.4677, 0.9111]` | **`0.6090`** | `0.3333` (`4/12`) | **`1.0000` (`4/4`)** | **`0.0000` (`0/4`)** | `0.3547` | `0.2944` |
+| **`HOLD10` (`10`, consumed)** | Pre-Remediation (`16dccbb`) | `0.4000` (`4/10`) | `[0.1682, 0.6873]` | `0.269` | `—` | `—` | `—` | `0.4083` | `0.3957` |
+| **`HOLD10` (`10`, consumed)** | NLI-Only | `0.4000` (`4/10`) | `[0.1682, 0.6873]` | `0.1867` | `0.6000` (`6/10`) | `0.5000` (`3/6`) | `0.5000` (`3/6`) | `0.4011` | `0.3697` |
+| **`HOLD10` (`10`, consumed)** | **Real Hybrid (`gemini-3.5-flash-lite`)** | **`0.5000` (`5/10`)** | `[0.2366, 0.7634]` | **`0.2389`** | `0.3000` (`3/10`) | **`1.0000` (`3/3`)** | **`0.0000` (`0/3`)** | **`0.1767`** | **`0.1611`** |
 
 ---
 
-## 3. Comprehensive Traceability Register (`F01`–`F37` & 14 Discrepancies)
+## 2. False Support / False Refutation Rates (Exact Denominators & `N/A` Rules)
 
-### A. Remediation Findings (`F01`–`F37`)
-
-| ID | Finding Summary | Resolution Tasks | Status | Verification Evidence |
-|---|---|---|---|---|
-| **F01** | Eval mocks NLI & docs claim non-existent `deberta-v3-large-mnli` | `T02`, `T17`, `T18` | **VERIFIED** | `test_adversarial_repro.py`, `test_holdout_once.py`, `docs/` synced |
-| **F02** | Under-powered local `nli-distilroberta-base` for SVO/subtle logic | `T11`, `T17` | **PARTIAL / BLOCKED LIVE** | Local fail-closed + `RiskRouter` + `GeminiEvidenceAdjudicator` wired; live Gemini `BLOCKED` by `API_KEY_INVALID`; GPU NLI deferred |
-| **F03** | NLI direction/neutral threshold & lexical stance bypasses | `T04`, `T11` | **VERIFIED** | `test_nli_model.py`, `test_evidence_engine.py` (`0.15` margin, zero lexical flip) |
-| **F04** | Whole-answer summary returned as snippet & fragile sentence splitting | `T05`, `T15` | **VERIFIED** | `gemini_search_provider.py`, `segmenter.py`, `test_segmenter.py`, `test_explainer.py` |
-| **F05** | Claims PostgreSQL/pgvector & durable persistence when using ephemeral dict | `T16`, `T18` | **DEFERRED (v2)** | `/health` `persistence_mode="ephemeral_memory"`, `ADR-001` & `docs/` updated honestly |
-| **F06** | Claims RL EIG loop without learning; fixed rule order | `T12`, `T18` | **DEFERRED (v2)** | Deterministic obligation controller documented in `ADR-001` |
-| **F07** | Mandatory counterevidence search omitted on Pass-1 convergence | `T12` | **VERIFIED** | `test_controller.py`, `test_research_graph.py` |
-| **F08** | Primary-source escalation not mandatory when warranted | `T12` | **VERIFIED** | `formulator.py` (`WHO` boundary guard), `controller.py` `SEARCH_PRIMARY` |
-| **F09** | Single-provider search dispatch & missing dense hybrid retrieval | `T07` | **VERIFIED** | `retrieval/fusion.py`, `test_hybrid_retrieval.py` |
-| **F10** | Same-origin `default_template` / duplicate syndication undetected reliably | `T10`, `T13` | **VERIFIED** | `test_provenance.py` deterministic sorted union-find |
-| **F11** | Divergence across 3 incompatible domain authority scorers | `T10` | **VERIFIED** | Unified `evaluate_source_authority` across `provenance.py`, `engine.py`, `explainer.py` |
-| **F12** | EvidenceSnapshot / budget consumption traceability missing from payloads | `T16` | **VERIFIED** | `usage_summary` in `application/service.py`, `state.budget_consumed` in `graph.py` |
-| **F13** | Unconditional `0.85` primary floor; sufficiency non-gating | `T13` | **VERIFIED** | `test_sufficiency.py`, hard gate in `graph.py` |
-| **F14** | Weak local ML lifecycle locking, error caching, & CPU contention | `T03` | **VERIFIED** | `models/manifest.py`, `test_model_lifecycle.py` (`Semaphore(1)` + retry backoff) |
-| **F15** | Naive conjunction splitting without logical AST / polarity / modality | `T08` | **VERIFIED** | `LogicalOperator`, `polarity`, `modality`, `test_decomposer.py` |
-| **F16** | Overly aggressive `OPINION` classifier & `"ai"` in `"paintings"` | `T08` | **VERIFIED** | `test_classifier.py`, `PARTIALLY_VERIFIABLE` + `\b` bounds |
-| **F17** | Unbound numbers (`Geekbench 6`, `"8% inflation"` vs `"8% GDP"`) | `T09` | **VERIFIED** | `test_numerical_validator.py` |
-| **F18** | Context-blind NLI without SVO/attribution/modality/causal adjudication | `T11`, `T17` | **PARTIAL / BLOCKED LIVE** | `RiskRouter` + `GeminiEvidenceAdjudicator` + replay (`12/12`) verified; live Gemini `BLOCKED` (`API_KEY_INVALID`) |
-| **F19** | Missing temporal intervals, present-tense checks & supersession | `T09` | **VERIFIED** | `test_temporal_validator.py` |
-| **F20** | Fragile 300-char fixed windows severing entity context | `T05` | **VERIFIED** | Sentence-boundary segmenter + `context_prefix` preserving char offsets |
-| **F21** | Hardcoded `"NASA..."` mock titles & missing `PassageOrigin` distinction | `T05` | **VERIFIED** | `PassageOrigin.UNKNOWN` default, `test_pipeline_e2e.py` |
-| **F22** | Overclaiming `"official sources"` & misleading negative-evidence prose | `T15` | **VERIFIED** | `explainer.py`, `test_explainer.py` |
-| **F23** | Asymmetric weak refutation shortcut (`w_con >= 0.25`) & duplicate cluster inflation | `T13` | **VERIFIED** | `test_atomic_evaluator.py`, cluster saturation & symmetric `0.55 / 1.5x` gates |
-| **F24** | Missing AST compound disjunction / truncation gating | `T13` | **VERIFIED** | `test_aggregator.py` |
-| **F25** | Hardcoded `1.0/1.0` `UNVERIFIABLE` sufficiency & blanket `REFUTED` calibration bypass | `T14` | **VERIFIED** | `calibration_params_v1.json`, `test_calibrator.py`, `test_routes.py` |
-| **F26** | Brier metric ambiguity & silent `strict=False` length mismatches | `T17` | **VERIFIED** | `brier_correctness`, `brier_multiclass`, `selective_risk`, `coverage`, `test_metrics.py` |
-| **F27** | Benchmark operational errors counted as `INSUFFICIENT_EVIDENCE` predictions | `T17` | **VERIFIED** | `operational_error_count` tracked separately in `metrics.py` & `runner.py` |
-| **F28** | Budget post-hoc checks allowed USD/call overruns & passage token starvation | `T06`, `T17` | **VERIFIED** | Atomic `try_reserve_async`, `BudgetLimits` `max_usd` & `max_tokens` rebalanced |
-| **F29** | `BudgetTracker` wall-clock start exhausted before slow cold-start Pass 1 | `T01`, `T06` | **VERIFIED** | `test_research_graph.py` |
-| **F30** | Lowercase cache key conflation & caching transient API failure verdicts | `T16` | **VERIFIED** | `test_cache.py` (`WHO` != `who`, transient stop reasons skipped) |
-| **F31** | Sync/SSE/Worker/CLI transport divergence & duplicate retry billing | `T16` | **VERIFIED** | `VerificationApplicationService`, `test_transport_parity.py`, `client.test.mjs` |
-| **F32** | Active `QUEUED`/`PROCESSING` job LRU eviction & un-bounded concurrency | `T16` | **VERIFIED** | `test_async_jobs.py` active protection, `max_concurrent_verifications` (`429`) |
-| **F33** | `asyncio.gather(return_exceptions=True)` mistaking exceptions for convergence | `T12` | **VERIFIED** | `AtomExecutionStatus.FAILED`, `OPERATIONAL_FAILURE`, `test_research_graph.py` |
-| **F34** | Duplicate URL citations crowding out contradicting sources before `[:5]` cap | `T15` | **VERIFIED** | `test_explainer.py` dedup-before-cap & round-robin interleaving |
-| **F35** | CI skipped frontend unit tests & lacked offline eval track | `T16`, `T17` | **VERIFIED** | `.github/workflows/ci.yml` |
-| **F36** | Version drift (`0.1.0` vs `1.0.0`) & un-updated model docstrings/README | `T16`, `T18` | **VERIFIED** | Unified `1.0.0` across package, `Settings`, OpenAPI, `/health`, `docs/` |
-| **F37** | Baseline pre-remediation adversarial failure reproduction missing | `T02`, `T18` | **VERIFIED** | Preserved `baseline_adversarial_v1.md` paired with this final report |
-
-### B. External Review 14 Outstanding Discrepancies
-
-1. **Discrepancy 1 (Uncommitted Tier-1 diff reconciliation):** **VERIFIED** (`T01`, commit `16dccbb`).
-2. **Discrepancy 2 (No versioned pre-remediation baseline):** **VERIFIED** (`T02`, commit `e6fa156`).
-3. **Discrepancy 3 (`nli-distilroberta-base` vs docs `deberta-v3-large-mnli`):** **VERIFIED** (`T18`, docs + `ADR-001` synced).
-4. **Discrepancy 4 (NLI neutral dominance margin & threshold contradictions):** **VERIFIED** (`T04`, `0.15` margin, commit `09fe15b`).
-5. **Discrepancy 5 (Missing evidence provenance treated as `FULL_TEXT_EXTRACT`):** **VERIFIED** (`T05`, default `PassageOrigin.UNKNOWN`, commit `dd79ca1`).
-6. **Discrepancy 6 (Adjudicator rescue restricted vs general `>= 0.35`, quote check, symmetric refutation, batch completeness):** **VERIFIED** (`T11`, commit `f827ade`; live key `BLOCKED`).
-7. **Discrepancy 7 (Query budget reservation for mandatory counterevidence/primary obligations & zero waiver on failure):** **VERIFIED** (`T12`, commit `8653392`).
-8. **Discrepancy 8 (Symmetric sufficiency + duplicate cluster saturation):** **VERIFIED** (`T13`, commit `ed205ff`).
-9. **Discrepancy 9 (Calibration fit strictly on disjoint `calibration_split_v1` + separated sufficiency/abstention):** **VERIFIED** (`T14`, commit `6c23d51`).
-10. **Discrepancy 10 (Strict fingerprint idempotency, `409`, disconnect shield, admission cap, `in_process` scope):** **VERIFIED** (`T16`, commit `3ab9ced`).
-11. **Discrepancy 11 (Separated 5-layer eval distinguishing mocks, replay, real hybrid, holdout, live):** **VERIFIED** (`T17`, commit `7a0d3c9`; live Gemini explicitly `BLOCKED`).
-12. **Discrepancy 12 (Multi-class & correctness Brier separation + strict vector checks):** **VERIFIED** (`T17`, commit `7a0d3c9`).
-13. **Discrepancy 13 (English language gate single-char `'a'` homograph false rejection):** **VERIFIED** (`T14`, `CAL-015` English claim fixed while preserving French/Spanish/Hindi rejection).
-14. **Discrepancy 14 (Historical benchmark preservation & measured Cloud Run RSS/latency/cost disclosure):** **VERIFIED** (`T18`, `benchmark_report_v1.md` untouched, telemetry recorded above).
+| Split | Mode | False Support (`err/pred_supp_or_partial`) | False Support (`err/non_supp_true`) | Strict `SUPPORTED` Errors | False Refutation (`err/pred_refuted`) | False Refutation (`err/non_ref_true`) |
+|---|---|---|---|---|---|---|
+| **`SEED50`** | NLI-Only (Post-Fix) | `0.2692` (`7/26`) | `0.2593` (`7/27`) | `5/19` | `0.0000` (`0/8`) | `0.0000` (`0/33`) |
+| **`SEED50`** | Real Hybrid (Measured) | `0.1429` (`1/7`) | `0.0370` (`1/27`) | **`0/6`** | `0.1000` (`1/10`) | `0.0303` (`1/33`) |
+| **`CAL18`** | NLI-Only (Post-Fix) | `0.0000` (`0/9`) | `0.0000` (`0/9`) | `0/6` | `0.0000` (`0/3`) | `0.0000` (`0/14`) |
+| **`CAL18`** | Real Hybrid (Measured) | `0.0000` (`0/3`) | `0.0000` (`0/9`) | `0/2` | `0.0000` (`0/3`) | `0.0000` (`0/14`) |
+| **`ADV12`** | NLI-Only (Both Runs) | `0.8000` (`4/5`) | `0.4444` (`4/9`) | `4/4` | `0.0000` (`0/1`) | `0.0000` (`0/8`) |
+| **`ADV12`** | Real Hybrid (Measured) | `0.0000` (`0/2`) | `0.0000` (`0/9`) | `0/0` (`N/A` rate) | `0.0000` (`0/2`) | `0.0000` (`0/8`) |
+| **`HOLD10`** | NLI-Only | `1.0000` (`1/1`) | `0.1250` (`1/8`) | `1/1` | `0.4000` (`2/5`) | `0.4000` (`2/5`) |
+| **`HOLD10`** | Real Hybrid (Measured) | **`N/A`** (`0/0` predicted) | `0.0000` (`0/8`) | **`N/A`** (`0/0`) | `0.0000` (`0/3`) | `0.0000` (`0/5`) |
 
 ---
 
-## 4. Remaining Limitations & Blockers
+## 3. Root-Cause Diagnosis & Post-Validation Offline Remediation
 
-1. **Blocked Live Gemini Contextual Adjudication:** Supply a valid non-expired `GEMINI_API_KEY` and re-run `uv run pytest tests/eval/ -m "live_eval" -v` + Track C/D `test_holdout_once.py` (`HOLD-009`) before authorizing Cloud Run production deployment.
-2. **Ephemeral In-Process Persistence (`F05`/`F32`):** Without an external Redis instance configured, rate limits, idempotency coalescing (`idempotency_scope="in_process"`), and async job state live inside single-instance memory (`persistence_mode="ephemeral_memory"`).
+### A. Excessive Abstention Diagnosis & Claim-Relative Sufficiency Policy (`sufficiency.py`, `budget.py`, `graph.py`)
+Offline per-atom diagnostics across `SEED50` (`task-2802`, `task-2835`) uncovered three root causes behind low coverage (`34%` hybrid / `64%` NLI-only) and unnecessary abstentions (`VF-BM-011`, `016`, `025`, `036`, `038`, `039`):
+1. **Compound Query Budget Starvation (`budget.py`):** `ResearchDepth.FAST` capped `max_queries=3` and `max_llm_calls=2`. On 2-atom claims (`VF-BM-025`, `VF-BM-038`), Atom 1's initial + counterevidence + primary searches exhausted `3` queries before Atom 2 completed its mandatory obligation, triggering false `BUDGET_EXHAUSTED` abstention despite `sufficiency >= 0.72`. Fixed cleanly to `FAST: max_queries=5, max_llm_calls=4, max_usd=0.025`.
+2. **Spurious Off-Topic Temporal Conflicts (`evidence/conflict_detector.py`):** `ConflictDetector.detect_conflicts()` created `TEMPORAL_CONFLICT` pairs between a valid supporting passage (`2024`) and an unrelated `NEUTRAL` passage from another clause (`2023`, e.g., Finland vs Sweden on `VF-BM-039`), falsely flagging clean atoms as `CONFLICTED` / `INSUFFICIENT` (`coverage=0.55..0.90`). Fixed so `TEMPORAL_CONFLICT` checks only stance-bearing items (`SUPPORTS` / `PARTIALLY_*` / `CONTRADICTS`), preserving unrelated `NEUTRAL` passages harmlessly.
+3. **Claim-Stakes-Blind Sufficiency Gate (`verdict/sufficiency.py`):** Implemented explicit claim-relative sufficiency with structured `rejection_reasons`:
+   - `CONTESTED` (`has_conflict=True`): strictly requires `>= 2` provenance clusters and `Q_suff >= 0.65` + `FULL_TEXT_EXTRACT` (`CONTESTED_REQUIRES_MULTI_SOURCE`).
+   - `HIGH_STAKES` (`POLITICAL`, `MEDICAL`, `LEGAL`, `CAUSAL`): requires `>= 2` independent clusters (`Q_suff >= 0.60`) OR strong directly authenticated `PRIMARY` full-text source (`relevance >= 0.70`, `Q_suff >= 0.65`).
+   - `ROUTINE` empirical assertions: permits a single authenticated directly authoritative `PRIMARY` `FULL_TEXT_EXTRACT` (`source_quality_score >= 0.90`, `relevance >= 0.55`, `Q_suff >= 0.55`) without lowering the bar for unverified `UNKNOWN` (`0.50`) or weak secondary domains (`< 0.60` remains rejected — never optimized for `HOLD-009`).
+
+### B. Compound Claim Truth Preservation (`decomposer.py`, `atomic_evaluator.py`)
+`SEED50` originally scored `0.0000` `PARTIALLY_SUPPORTED` F1 (`0/9`) under hybrid and `0.3333` (`2/9`) under NLI-only because:
+1. `_split_compound_clauses` dropped leading subjects on VP list clauses (`"Is 50 miles long."` on `VF-BM-037`), and `_split_shared_subject_vp` missed general verbs like `"established"` (`HOLD-006`). Repaired generally while enforcing finite-verb left-context guards and anti-hallucination number subset checks.
+2. `AtomicClaimVerdictEvaluator` collapsed `PARTIALLY_CONTRADICTS` (without full `CONTRADICTS`) directly into `AtomicClaimVerdict.REFUTED` -> parent `REFUTED`. Now `PARTIALLY_CONTRADICTS` (when `>= 0.55` qualified mass and no full `CONTRADICTS`) yields `AtomicClaimVerdict.CONFLICTED` -> parent `PARTIALLY_SUPPORTED`, preserving partial truth.
+3. **Measured Offline ($0) Impact on `SEED50` / `CAL18`:** `SEED50` `PARTIALLY_SUPPORTED` F1 surged **`0.3333 -> 0.6250`** (`5/9` recalled, overall `acc 0.68 -> 0.74`, `macro-F1 0.6551 -> 0.7477`); `CAL18` `PARTIALLY_SUPPORTED` F1 surged **`0.8000 -> 1.0000`** (`3/3`, overall `acc 0.8889 -> 0.9444`, `macro-F1 0.8648 -> 0.9314`).
+
+### C. Generalizable Subjective / Normative Classifier (`claims/classifier.py`)
+1. Calendar years (`1800–2099` preceded by `in/after/before/since/during/by/from`) are no longer matched by `_NUMERICAL_PATTERN`, preventing aesthetic judgments like `VF-BM-048` (`"...produced after 1990 is culturally inferior..."`) from turning `ClaimType.NUMERICAL` into empirical verifiability.
+2. Generalized `_OPINION_PATTERN` to catch non-metric evaluative/aesthetic comparatives (`meaningful`, `worthwhile`, `preferable`, `profound`, `inherently <comparative>`) while keeping `_MEASURABLE_CRITERION_PATTERN` comparators (`SPECint throughput`, `revenue`) `VERIFIABLE`. `SEED50` `UNVERIFIABLE` F1 improved **`0.8889 (4/5) -> 1.0000 (5/5)`** offline cleanly.
+
+---
+
+## 4. Passage-Level Adjudication vs. End-to-End Accuracy & Router Analysis
+
+- **Distinction Between Passage-Level Adjudication and End-to-End Claim Verdict:**
+  Previously, `verifiable_claim_accuracy_with_adjudication` (`20/46` on `SEED50`, `8/15` on `CAL18`, `9/12` on `ADV12`, `5/10` on `HOLD10`) actually measured **end-to-end claim verdict accuracy** across claims touched by adjudication—conflating Gemini passage stance accuracy with compound decomposition failures, `ConflictDetector` false `TEMPORAL_CONFLICT` flags, and single-source sufficiency abstentions (`HOLD-009`: Gemini adjudicated `SUPPORTS` cleanly on passage `pancanal.com`, then the downstream multi-source sufficiency gate intentionally abstained at `0.50`). True **passage-level adjudication operational completion** was **`100%` (`90/90` batches across `SEED50`/`CAL18`/`ADV12`/`HOLD10`: `51/51`, `17/17`, `13/13`, `9/9`)**, eliminating `100%` (`4/4`) of NLI-only false traps on `ADV12` and `3/3` on `HOLD10`.
+- **Router Escalation Rate Analysis (`90.0%–98.1%`):**
+  On `SEED50`, `RiskRouter` escalated `51/53` batches (`96.23%`) pre-fix and `51/52` (`98.08%`) post-fix. Trigger decomposition shows two distinct drivers:
+  - `non_neutral_stance_verification` (`42/53` = `79.2%`): intentionally verifies every NLI `SUPPORTS`/`CONTRADICTS` prediction against SVO swaps, attribution, and modality before allowing a definitive verdict. Removing this would re-expose SVO traps (`ADV12` selective risk `66.7%`).
+  - `semantic_risk_profile` dropped from **`44 -> 39`** on `SEED50` (`13 -> 12` on `CAL18`) simply by excluding temporal years from `_NUMERICAL_PATTERN`—reducing unnecessary low-risk escalation cleanly without altering any fail-closed threshold.
+
+---
+
+## 5. Holdout Governance & Calibration Applicability (`Items 7 & 8`)
+
+1. **Frozen Original Holdout Preserved & Retired (`adversarial_holdout_v1.json`):** `git diff` confirms zero modifications to `adversarial_holdout_v1.json`, `benchmark_report_v1.md`, or `baseline_adversarial_v1.md`. Having been inspected across prior validation runs (`HOLD-006`, `HOLD-009`, `HOLD-010`), `adversarial_holdout_v1.json` is retired as **consumed** for future generalization claims.
+2. **New Independent Unseen Holdout Established (`adversarial_holdout_v2.json`):** Created [`adversarial_holdout_v2.json`](../tests/benchmarks/data/adversarial_holdout_v2.json) with **12 fresh unseen cases** (`HOLD2-001`..`HOLD2-012`) covering SVO role swap, false quote attribution, forecast vs actual, same-number different metric, temporal supersession, compound partial, quantifier overreach, causal correlation, authenticated primary fact (`nasa.gov`), subjective era aesthetic comparative, unit scale mismatch, and high-stakes multi-source health fact (`who.int` + `cdc.gov`) — strictly **unevaluated / un-tuned** until billable validation budget is approved.
+3. **Calibration Applicability & Sample-Size Uncertainty:**
+   `calibration_params_v1.json` (`T=0.8, suff_floor=0.8, suff_span=0.2, n=18`) was fitted offline on `calibration_split_v1.json` (`N=18`, `95% Wilson CI` width `±20pp`). Under `gemini-3.5-flash-lite` real inference before sufficiency updates, `CAL18_HYBRID` achieved `ECE=0.0957`, `brier_correctness=0.0948` (well-aligned with NLI fit `0.1753 / 0.0909`), and `HOLD10_HYBRID` achieved `ECE=0.1767`, `brier_correctness=0.1611`. Because post-validation changes altered sufficiency gating and compound attribution recovery, `calibration_params_v1.json` should be refitted strictly on `calibration_split_v1.json` under live `gemini-3.5-flash-lite` once live inference budget is approved (`adversarial_holdout_v2.json` excluded from fit). Wide `95% Wilson CIs` (`HOLD10`: `[23.7%, 76.3%]`, `ADV12`: `[46.8%, 91.1%]`) reflect small benchmark sizes (`N=10..12`).
+
+---
+
+## 6. Cumulative API Expenditure Reconciliation (`Item 6`)
+
+All task logs (`task-2542` through `task-2880`) and telemetry files reconcile as follows (ZERO billable calls made after post-validation fixes):
+
+| Execution Phase / Task IDs | Calls Attempted | Billing Status | Observed / Upper-Bound Cost |
+|---|---|---|---|
+| **Pre-Unblock Failed Key (`task-2542, 2578, 2588`)** | `6` Tavily searches; `544` Gemini `400 API_KEY_INVALID` rejections | Tavily billed (`$0.004/call`); Gemini `400` unbilled | **`$0.0240`** (Tavily) + **`$0.0000`** (Gemini) |
+| **Unblock Probes (`task-2661, 2698, 2705`)** | `5` Gemini tiny structured pings / `ADV-005` traces (`~3.5k` tok est.) | Metered minimal usage | **`~$0.0035`** (est.) |
+| **Pre-Fix `ADV12` + `live_eval` (`task-2685, 2722`)** | `~28` Gemini calls; `2` Tavily calls | Unmetered pytest runs (~2x `ADV12` + 1 live SVO canary) | **`~$0.0300`** (est.) |
+| **Metered Telemetry (`task-2734`, `live_validation_telemetry.json`)** | **`92` Gemini calls** (`75,069` in / `24,585` out = `99,654` tok); **`4` Tavily calls** | **Exact telemetry-metered** | **`$0.099984`** (`$0.083984` Gemini + `$0.016000` Tavily) |
+| **Post-Secret Full Pytest Runs (`task-2744, 2771`)** | `~46` Gemini calls (`2x ADV12 + HOLD10 + probes`); `4` Tavily calls (`2x` live SVO + Panama Canal? Note: `live_eval` had SVO + opinion = `2` Tavily calls * 2) | Unmetered pytest runs (`~2x` `ADV12/HOLD10/live_eval`) | **`~$0.0520`** (est.) |
+| **Post-Validation Offline Pass (`task-2802..2880`)** | **`0` Gemini calls; `0` Tavily calls** | Strictly local CPU offline | **`$0.000000`** |
+| **Cumulative Session Total** | **`~171` successful Gemini calls; `16` Tavily searches** | Combined exact (`$0.123984`) + estimated (`~$0.0855`) | **`~$0.2095` USD cumulative (~21 cents)** |
+
+---
+
+## 7. Non-Billable Post-Remediation Verification & Remaining Budget Request
+
+- **Offline Unit + Replay Pytest (`tests/unit/ tests/eval/test_replay_eval.py`):** **`281 passed in 20.66s`** (`0` failures, `0` external API calls; added tests in `test_classifier.py`, `test_decomposer.py`, `test_conflict_detector.py`, `test_atomic_evaluator.py`, `test_sufficiency.py`, `test_metrics.py`).
+- **Static & Frontend Verification:** `mypy src/ tests/ scripts/collect_final_telemetry.py` = **`0` errors across `163` files**; `ruff check .` = **`0` errors**; frontend **`5/5` passed**, `vite build` succeeded (`664ms`).
+- **Next Gated Step (Requires Budget Approval):** Approve **`~$0.15 USD`** live Gemini + Tavily budget to execute `collect_final_telemetry.py --allow-live` (re-measuring `SEED50_HYBRID`, refitting calibration on `CAL18_HYBRID`, verifying `ADV12_HYBRID`), `test_live_retrieval_smoke.py`, and single-shot unseen evaluation of **`adversarial_holdout_v2.json`**. Production deployment remains unauthorized.

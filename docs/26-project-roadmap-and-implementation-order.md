@@ -18,7 +18,7 @@ All 11 architectural phases of Tathvyn have been fully implemented, verified, an
 | **Phase 0** | Foundations & Domain Core | ✅ Complete | Canonical enums, Pydantic domain models, abstract provider interfaces (`PostgreSQL` durable store deferred to v2 per `ADR-001`) |
 | **Phase 1** | Claim Intelligence | ✅ Complete | Conservative AST decomposer (`CONJUNCTION`/`DISJUNCTION`/`CAUSAL_LINK`), polarity/modality, English homograph gate, classifier |
 | **Phase 2** | Information Retrieval | ✅ Complete | Multi-provider RRF discovery (Tavily/Brave/DDG/Gemini Grounding), SSRF-pinned async fetcher, sentence-aware segmenter |
-| **Phase 3** | Evidence Engineering & NLI | ✅ Complete | `nli-distilroberta-base` + `ms-marco-MiniLM-L-6-v2` + `bge-small-en-v1.5`, unit/temporal validators, risk-routed `gemini-2.5-flash` adjudication |
+| **Phase 3** | Evidence Engineering & NLI | ✅ Complete | `nli-distilroberta-base` + `ms-marco-MiniLM-L-6-v2` + `bge-small-en-v1.5`, unit/temporal validators, risk-routed `gemini-3.5-flash-lite` adjudication |
 | **Phase 4** | Verdict Engine & Baseline | ✅ Complete | Symmetric provenance/cluster-saturated gates, `calibration_split_v1` temperature scaling, balanced span-verified explainer |
 | **Phase 5** | Evaluation & Benchmark | ✅ Complete | Separated 5-track evaluation (`benchmark_seed_v1`, `calibration_split_v1`, `adversarial_baseline_v1`, `adversarial_holdout_v1`, live canary); see `option_a_plus_final_report.md` |
 | **Phase 6** | Research Orchestrator | ✅ Complete | Obligation-aware deterministic controller (`RESOLVE_CONFLICT` → `SEARCH_CONTRADICTION` → `SEARCH_PRIMARY` → `REFINE_SEARCH`), `BudgetTracker` reservations (RL EIG deferred v2) |
@@ -92,7 +92,7 @@ flowchart TD
   - Sliding-window passage segmenter (200 tokens, 50-token overlap).
   - Local `BAAI/bge-small-en-v1.5` dense embedding service.
   - Local `cross-encoder/ms-marco-MiniLM-L-6-v2` cross-encoder reranker.
-  - Local `cross-encoder/nli-distilroberta-base` stance classifier (`0.15` dominance margin) paired with risk-routed batched `gemini-2.5-flash` contextual adjudication (`fail-closed` when unavailable).
+  - Local `cross-encoder/nli-distilroberta-base` stance classifier (`0.15` dominance margin) paired with risk-routed batched `gemini-3.5-flash-lite` contextual adjudication (`fail-closed` when unavailable).
   - Deterministic numerical and temporal interval compatibility checkers.
   - MVP provenance clustering (URL domain grouping + exact quotation overlap).
 - **Exit Gate**: Macro-F1 on premise-hypothesis stance benchmark $\ge 0.88$; passage reranking Recall@5 $\ge 0.90$.

@@ -8,7 +8,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111+-009688.svg)](https://fastapi.tiangolo.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Tathvyn** (*truth / factual reality*) is an evidence-intelligence platform for automated, calibrated, and audit-traceable claim verification. Under **Option A+** ([ADR-001](docs/adr/ADR-001-option-a-plus-epistemic-architecture.md)), it decomposes natural language claims into AST-structured atomic propositions, retrieves multi-source evidence via BM25 + dense RRF fusion, runs deterministic unit/temporal/provenance validators alongside lightweight local CPU transformers (`cross-encoder/nli-distilroberta-base`, `cross-encoder/ms-marco-MiniLM-L-6-v2`, `BAAI/bge-small-en-v1.5`), routes uncertain/high-risk evidence to bounded batched `gemini-2.5-flash` contextual adjudication, and fails closed (`INSUFFICIENT_EVIDENCE / UNVERIFIED`) whenever required adjudication or full-text provenance is unavailable.
+**Tathvyn** (*truth / factual reality*) is an evidence-intelligence platform for automated, calibrated, and audit-traceable claim verification. Under **Option A+** ([ADR-001](docs/adr/ADR-001-option-a-plus-epistemic-architecture.md)), it decomposes natural language claims into AST-structured atomic propositions, retrieves multi-source evidence via BM25 + dense RRF fusion, runs deterministic unit/temporal/provenance validators alongside lightweight local CPU transformers (`cross-encoder/nli-distilroberta-base`, `cross-encoder/ms-marco-MiniLM-L-6-v2`, `BAAI/bge-small-en-v1.5`), routes uncertain/high-risk evidence to bounded batched `gemini-3.5-flash-lite` contextual adjudication, and fails closed (`INSUFFICIENT_EVIDENCE / UNVERIFIED`) whenever required adjudication or full-text provenance is unavailable.
 
 ---
 
@@ -82,7 +82,7 @@ Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/
 
 1. **Multi-Tier Resilient Evidence Retrieval**:
    - Primary retrieval via **Tavily Search API** with sanitized token headers.
-   - Cloud-native live web fallback via **Google Search Grounding** (`gemini-2.5-flash`), bypassing cloud datacenter IP blocks.
+   - Cloud-native live web fallback via **Google Search Grounding** (`gemini-3.5-flash-lite`), bypassing cloud datacenter IP blocks.
    - Zero-key live web fallback via **DuckDuckGo Search Provider** and **Brave Search**.
    - **Zero Hallucination Safeguard**: Strictly rejects mock or placeholder (`example.org`) citations in production (`Refusing mock fallback`). When evidence is unavailable, the engine abstains safely (`INSUFFICIENT_EVIDENCE / UNVERIFIED`).
 
@@ -94,7 +94,7 @@ Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/
 
 4. **Hybrid Local Screening + Bounded Gemini Adjudication**:
    - Pre-cached container weights (`1,179.7 MB` Peak RSS, `10.56s` CPU cold start) for `BAAI/bge-small-en-v1.5` (dense hybrid RRF), `cross-encoder/ms-marco-MiniLM-L-6-v2` (reranking), and `cross-encoder/nli-distilroberta-base` (directional NLI with `0.15` dominance margin).
-   - `RiskRouter` routes candidate non-neutral & high-risk passages to batched `gemini-2.5-flash` contextual adjudication (SVO role alignment, attribution, modality, metric binding) with fail-closed `ADJUDICATION_UNAVAILABLE` gating.
+   - `RiskRouter` routes candidate non-neutral & high-risk passages to batched `gemini-3.5-flash-lite` contextual adjudication (SVO role alignment, attribution, modality, metric binding) with fail-closed `ADJUDICATION_UNAVAILABLE` gating.
 
 5. **Symmetric Epistemic Gates & Fail-Closed Refutation**:
    - Applies symmetric `FULL_TEXT_EXTRACT` provenance, cluster-saturated weighting, and `0.55 / 1.5x` thresholds identically to `SUPPORTED` and `REFUTED`, abstaining cleanly (`INSUFFICIENT_EVIDENCE`) on missing primary checks, provider errors, or invalid API credentials.

@@ -22,7 +22,7 @@ We adopt **Option A+** — keeping lightweight CPU local models for sub-second f
    - `cross-encoder/ms-marco-MiniLM-L-6-v2` (passage relevance reranking)
    - `cross-encoder/nli-distilroberta-base` (initial stance classifier with explicit `0.15` probability dominance margin and `>512`-token truncation telemetry)
    - Thread/event-loop concurrency guarded by per-key loader locks, retry backoffs, and `asyncio.Semaphore(1)` CPU inference serialization (`Cold Start = 10.562s`).
-2. **Risk-Routed Batched Contextual Adjudication (`gemini-2.5-flash`):**
+2. **Risk-Routed Batched Contextual Adjudication (`gemini-3.5-flash-lite`):**
    - `RiskRouter` routes all candidate supporting/contradicting passages, high-relevance neutral rescues (`>= 0.35`), tight NLI margins (`<= 0.25`), entity/modality/numerical/temporal risk cases to `GeminiEvidenceAdjudicator`.
    - Up to 5 passages per claim are adjudicated in a single bounded, prompt-isolated, verbatim-quote-verified batch call with atomic `BudgetTracker` USD/token/call reservations.
    - **Fail-Closed Invariant:** Whenever Gemini credentials, budget, or quotas are unavailable (`UNAVAILABLE_NO_KEY`, `UNAVAILABLE_QUOTA`, `UNAVAILABLE_BUDGET`, `UNAVAILABLE_ERROR`), unadjudicated evidence is excluded and the engine abstains cleanly (`INSUFFICIENT_EVIDENCE / UNVERIFIED`) rather than falling back to unsafe lexical heuristics.
@@ -39,4 +39,4 @@ The following components remain **explicitly deferred** until product traffic ju
 - **F05 (Durable PostgreSQL 16 + `pgvector` + persistent idempotency/verdict audit store):** Current production uses stateless Redis (optional) + bounded in-memory queues (`idempotency_scope="in_process"`, `persistence_mode="ephemeral_memory"`).
 - **F32 (Dedicated Distributed Worker Fleet):** Embedded `BackgroundTasks` handles async jobs inside single-container Cloud Run.
 - **F06 (Learned RL / EIG Search Planner):** Deterministic priority controller (`RESOLVE_CONFLICT -> SEARCH_CONTRADICTION -> SEARCH_PRIMARY -> REFINE_SEARCH -> TERMINATE`) satisfies all epistemic obligations predictably at `$0` planning overhead.
-- **F02 (GPU / Larger NLI Models such as `deberta-v3-large-mnli`):** Excluded from `2 GiB` CPU containers; replaced by `nli-distilroberta-base` + `gemini-2.5-flash` hybrid adjudication.
+- **F02 (GPU / Larger NLI Models such as `deberta-v3-large-mnli`):** Excluded from `2 GiB` CPU containers; replaced by `nli-distilroberta-base` + `gemini-3.5-flash-lite` hybrid adjudication.
