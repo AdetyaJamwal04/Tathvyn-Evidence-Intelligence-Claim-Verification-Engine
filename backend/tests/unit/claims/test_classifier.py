@@ -46,6 +46,12 @@ def test_measurable_comparator_and_word_boundary_domain_matching() -> None:
     paint = "Oil paintings are inherently more meaningful than photography."
     res_paint = classify_claim(paint)
     assert res_paint.domain != "TECH"
+    assert res_paint.verifiability == ClaimVerifiability.UNVERIFIABLE
+
+    era_aesthetic = "Modern contemporary art produced after 1990 is culturally inferior to Renaissance oil paintings."
+    res_era = classify_claim(era_aesthetic)
+    assert res_era.verifiability == ClaimVerifiability.UNVERIFIABLE
+    assert ClaimType.NUMERICAL not in {res_era.primary_type, *res_era.secondary_types}
 
 
 def test_mixed_factual_and_opinion_classified_partially_verifiable() -> None:

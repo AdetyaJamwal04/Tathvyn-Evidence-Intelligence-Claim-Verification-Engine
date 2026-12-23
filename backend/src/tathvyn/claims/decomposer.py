@@ -62,6 +62,18 @@ def _infer_logical_operator(text: str, clause_count: int) -> LogicalOperator:
 
 def _split_compound_clauses(text: str) -> list[str]:
     """Split compound sentences along conjunctions, causal connectives, semicolons, and relative clauses."""
+    # Extract leading grammatical subject to repair subjectless VP list items ("... and is 50 miles long")
+    lead_subj_match = re.match(
+        r"^(.+?)\s+(?:did\s+not\s+|does\s+not\s+|currently\s+)?(?:is|was|are|were|has|have|had|remains|operates|serves|connects|designed|achieved|[a-z]{3,}ed|[a-z]{3,}es)\b",
+        text.strip(),
+        flags=re.IGNORECASE,
+    )
+    lead_subject = (
+        lead_subj_match.group(1).strip()
+        if lead_subj_match and 1 <= len(lead_subj_match.group(1).split()) <= 5
+        else ""
+    )
+
     clauses = re.split(
         r";|\s*(?:,\s*|\s+)(?:whereas|while|but\s+also|where|wherein|proving\s+that|which\s+proves\s+that|which\s+proves|resulting\s+in|which\s+led\s+to|followed\s+by)\s+|\s*,\s*(?:and|but|or)\s+|\s+(?:and|but)\s+(?=[a-zA-Z0-9\s']+\b(?:is|was|are|were|has|have|had|will|can|could|may|might|did|does|reached|grew|dropped|increased|decreased|operates)\b)",
         text,
@@ -71,6 +83,10 @@ def _split_compound_clauses(text: str) -> list[str]:
     cleaned_clauses: list[str] = []
     for clause in clauses:
         c = clause.strip().rstrip(".").strip(",")
+        if lead_subject and re.match(
+            r"^(?:is|was|are|were|has|have|had|remains|operates|serves)\b", c, re.I
+        ):
+            c = f"{lead_subject} {c[0].lower() + c[1:]}"
         if len(c.split()) >= 3:
             if not c.endswith("."):
                 c += "."
@@ -95,7 +111,7 @@ def _validate_anti_hallucination(parent_text: str, atomic_propositions: list[str
 def _split_shared_subject_vp(text: str) -> list[str]:
     """Split a shared-subject VP conjunction into two propositions when safe."""
     vp_split = re.search(
-        r"\s+(?:and|but)\s+(?:also\s+)?((?:may\s+|might\s+|could\s+|will\s+)?(?:allegedly\s+|reportedly\s+|currently\s+)?(?:is|was|are|were|has|have|had|reduce|prevent|cure|cured|discovered|invented|created|caused|won|lost|built|wrote|killed|landed|launched|signed|joined|became|reached|dropped|grew|increased|decreased|eliminated|eradicated|produced|generated|operates)\b.+)$",
+        r"\s+(?:and|but)\s+(?:also\s+)?((?:may\s+|might\s+|could\s+|will\s+)?(?:allegedly\s+|reportedly\s+|currently\s+)?(?:is|was|are|were|has|have|had|reduce|prevent|cure|cured|discovered|invented|created|caused|won|lost|built|wrote|killed|landed|launched|signed|joined|became|reached|dropped|grew|increased|decreased|eliminated|eradicated|produced|generated|operates|established|completed|stayed|ended|returned|reported|serves|[a-z]{4,}ed)\b.+)$",
         text.strip().rstrip("."),
         flags=re.IGNORECASE,
     )
@@ -105,6 +121,14 @@ def _split_shared_subject_vp(text: str) -> list[str]:
     left = text[: vp_split.start()].strip().rstrip(",.")
     right_pred = vp_split.group(1).strip()
     if len(left.split()) < 3 or len(right_pred.split()) < 3:
+        return []
+
+    # Do not split inside prepositional/noun-phrase lists where left has no finite main verb yet
+    if not re.search(
+        r"\b(?:is|was|are|were|has|have|had|cure|prevent|won|lost|built|wrote|became|grew|operates|achieved|[a-z]{3,}ed)\b",
+        left,
+        flags=re.IGNORECASE,
+    ):
         return []
 
     subj_match = re.match(

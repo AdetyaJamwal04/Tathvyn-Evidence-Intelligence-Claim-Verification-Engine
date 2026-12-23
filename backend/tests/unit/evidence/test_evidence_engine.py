@@ -345,8 +345,16 @@ async def test_inline_event_year_mismatch_downgrades_support(
 
 
 @pytest.mark.asyncio
-async def test_missing_gemini_key_fails_closed_excluding_unadjudicated_evidence() -> None:
+async def test_missing_gemini_key_fails_closed_excluding_unadjudicated_evidence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Verify high-risk evidence without Gemini credentials stays unadjudicated and never promotes to SUPPORTED/CONTRADICTS."""
+    from pydantic import SecretStr
+
+    from tathvyn.common.config import Settings
+
+    no_key_settings = Settings(GEMINI_API_KEY=SecretStr(""), enable_gemini_adjudication=True)
+    monkeypatch.setattr("tathvyn.evidence.adjudicator.get_settings", lambda: no_key_settings)
 
     class WeakSupportNLI(NLIModel):
         async def predict_stance(self, premise: str, hypothesis: str) -> StanceScoreResult:

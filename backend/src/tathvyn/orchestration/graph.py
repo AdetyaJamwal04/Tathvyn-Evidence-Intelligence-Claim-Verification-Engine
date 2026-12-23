@@ -620,7 +620,18 @@ class ResearchGraphRunner:
             stop_reason_override=preliminary_abstention,
         )
 
-        suff_result = calculate_evidence_sufficiency(all_evidence)
+        suff_result = calculate_evidence_sufficiency(
+            all_evidence,
+            claim_types={claim.primary_type, *claim.secondary_types},
+            has_conflict=bool(current_conflicts),
+        )
+        if not suff_result.is_sufficient and suff_result.rejection_reasons:
+            logger.info(
+                "evidence_sufficiency_gate_rejected",
+                claim_id=str(claim.claim_id),
+                sufficiency_score=suff_result.sufficiency_score,
+                rejection_reasons=list(suff_result.rejection_reasons),
+            )
         if (
             agg_result.internal_verdict in (InternalVerdict.SUPPORTED, InternalVerdict.REFUTED)
             and not suff_result.is_sufficient

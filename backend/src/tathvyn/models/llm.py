@@ -52,7 +52,7 @@ class GeminiLLMClient(BaseLLMClient):
     def __init__(
         self,
         api_key: str,
-        model_name: str = "gemini-2.5-flash",
+        model_name: str = "gemini-3.5-flash-lite",
     ) -> None:
         self.api_key = api_key
         self.model_name = model_name
@@ -204,11 +204,12 @@ def get_llm_client(settings: Settings | None = None) -> BaseLLMClient:
             status_code=501,
         )
 
-    gemini_key = cfg.gemini_api_key.get_secret_value()
+    raw_key = cfg.gemini_api_key.get_secret_value()
+    gemini_key = raw_key.strip().strip("'\"").strip() if raw_key else ""
     if provider == "gemini" and gemini_key:
         return GeminiLLMClient(
             api_key=gemini_key,
-            model_name=cfg.llm_model_name if "gemini" in cfg.llm_model_name else "gemini-2.5-flash",
+            model_name=cfg.llm_model_name if "gemini" in cfg.llm_model_name else "gemini-3.5-flash-lite",
         )
 
     if cfg.environment == "production":

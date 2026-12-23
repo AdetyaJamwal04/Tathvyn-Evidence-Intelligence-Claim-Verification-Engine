@@ -23,12 +23,16 @@ class ClassificationResult(NamedTuple):
 
 
 # Pattern dictionaries for multi-label detection
+_TEMPORAL_YEAR_SPAN_RE = re.compile(
+    r"\b(?:in|after|before|since|during|by|from|around|until|till)\s+(?:1[89]\d{2}|20\d{2})\b",
+    re.IGNORECASE,
+)
 _NUMERICAL_PATTERN = re.compile(
     r"\b(?:\$|€|£|₹)?\d+(?:[.,]\d+)?\s*(?:%|percent|billion|million|trillion|meters|miles|kg|scrolls|basis\s+points|years)?\b",
     re.IGNORECASE,
 )
 _TEMPORAL_PATTERN = re.compile(
-    r"\b(?:in\s+\d{4}|during\s+\d{4}|between\s+\d{4}|since\s+\d{4}|as\s+of\s+\d{4}|currently|recently|in\s+the\s+\d{2,4}s)\b",
+    r"\b(?:(?:in|after|before|since|during|between|as\s+of|from)\s+\d{4}|currently|recently|in\s+the\s+\d{2,4}s)\b",
     re.IGNORECASE,
 )
 _COMPARATIVE_PATTERN = re.compile(
@@ -48,7 +52,7 @@ _ATTRIBUTION_PATTERN = re.compile(
     re.IGNORECASE,
 )
 _OPINION_PATTERN = re.compile(
-    r"\b(?:tastes?\s+(?:\w+\s+)?better|culturally\s+inferior|better\s+than|worse\s+than|delicious|best|worst|greatest|finest|favorite|favourite|beautiful|ugly|overrated|underrated|awful|wonderful|terrible|horrible|disgusting|masterpiece|inferior\s+to|superior\s+to|fundamentally\s+reducible\s+to)\b",
+    r"\b(?:tastes?\s+(?:\w+\s+)?better|culturally\s+inferior|better\s+than|worse\s+than|delicious|best|worst|greatest|finest|favorite|favourite|beautiful|ugly|overrated|underrated|awful|wonderful|terrible|horrible|disgusting|masterpiece|inferior\s+to|superior\s+to|fundamentally\s+reducible\s+to|meaningful|meaningless|worthwhile|preferable|admirable|profound|trivial|sublime|inherently\s+(?:more|less|better|worse|superior|inferior|\w+)|(?:more|less)\s+(?:meaningful|valuable|important|significant|beautiful|enjoyable|artistic|noble|inspiring|profound|pleasant|satisfying|entertaining|relevant|appealing)\s+than)\b",
     re.IGNORECASE,
 )
 _NORMATIVE_PATTERN = re.compile(
@@ -165,7 +169,8 @@ def classify_claim(text: str) -> ClassificationResult:
     if is_opinion:
         detected_types.add(ClaimType.OPINION)
 
-    if _NUMERICAL_PATTERN.search(cleaned):
+    cleaned_no_years = _TEMPORAL_YEAR_SPAN_RE.sub(" ", cleaned)
+    if _NUMERICAL_PATTERN.search(cleaned_no_years):
         detected_types.add(ClaimType.NUMERICAL)
     if _TEMPORAL_PATTERN.search(cleaned):
         detected_types.add(ClaimType.TEMPORAL)
@@ -181,16 +186,17 @@ def classify_claim(text: str) -> ClassificationResult:
     if has_compound_connector and len(cleaned.split()) > 15:
         detected_types.add(ClaimType.COMPOUND)
 
-    has_empirical_signals = bool(
-        detected_types
-        & {
-            ClaimType.NUMERICAL,
-            ClaimType.TEMPORAL,
-            ClaimType.COMPARATIVE,
-            ClaimType.CAUSAL,
-            ClaimType.ATTRIBUTION,
-        }
-    )
+    # Empirical signals exclude non-metric subjective comparatives and era-only TEMPORAL modifiers on value judgments
+    empirical_types = detected_types & {
+        ClaimType.NUMERICAL,
+        ClaimType.CAUSAL,
+        ClaimType.ATTRIBUTION,
+    }
+    if ClaimType.TEMPORAL in detected_types and not (is_normative or is_opinion):
+        empirical_types.add(ClaimType.TEMPORAL)
+    if ClaimType.COMPARATIVE in detected_types and (has_measurable or not (is_normative or is_opinion)):
+        empirical_types.add(ClaimType.COMPARATIVE)
+    has_empirical_signals = bool(empirical_types)
     if not detected_types or (not is_normative and not is_opinion) or (has_compound_connector and has_empirical_signals):
         detected_types.add(ClaimType.FACTUAL)
 

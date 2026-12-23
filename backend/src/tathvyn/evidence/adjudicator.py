@@ -31,6 +31,11 @@ if TYPE_CHECKING:
 
 logger = get_logger("gemini_adjudicator")
 
+_QUANT_CLAIM_RE = re.compile(
+    r"\b(?:\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|billion|trillion|percent|all|every|most|none|half|majority)\b",
+    re.I,
+)
+
 
 class AdjudicationStatus(StrEnum):
     """Operational outcome of hosted contextual adjudication."""
@@ -158,12 +163,17 @@ class GeminiEvidenceAdjudicator:
                 raw.modality_match,
                 raw.negation_aligned,
                 raw.temporal_aligned,
-                raw.numerical_aligned,
             ]
+            if _QUANT_CLAIM_RE.search(atomic_claim.text):
+                required_aligned.append(raw.numerical_aligned)
             if atomic_claim.is_causal:
                 required_aligned.append(raw.causal_supported)
             blocked_by_attr = raw.attribution_only and not is_attribution_claim
-            if blocked_by_attr or any(state != AlignmentState.ALIGNED for state in required_aligned):
+            if (
+                blocked_by_attr
+                or raw.numerical_aligned == AlignmentState.MISMATCH
+                or any(state != AlignmentState.ALIGNED for state in required_aligned)
+            ):
                 # Semantic mismatch / unknown alignment NEVER flips automatically to CONTRADICTS
                 clamped = raw.model_copy(update={"relationship": EvidenceRelationship.NEUTRAL})
                 return clamped, True

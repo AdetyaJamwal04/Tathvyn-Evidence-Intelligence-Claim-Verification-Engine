@@ -172,3 +172,23 @@ def test_symmetric_provenance_cluster_saturation_and_adjudication_gates() -> Non
         adjudication_required_but_unavailable=True,
     )
     assert evaluator.evaluate_atomic_claim(st_unadj).verdict == AtomicClaimVerdict.INSUFFICIENT
+
+
+def test_partial_contradiction_preserves_conflicted_partial_truth_instead_of_full_refutation() -> None:
+    """PARTIALLY_CONTRADICTS without full CONTRADICTS produces CONFLICTED (not full REFUTED)."""
+    evaluator = AtomicClaimVerdictEvaluator()
+    atomic_id = uuid4()
+
+    partial_ev = Evidence(
+        atomic_claim_id=atomic_id,
+        passage_id=uuid4(),
+        passage_origin=PassageOrigin.FULL_TEXT_EXTRACT,
+        relationship=EvidenceRelationship.PARTIALLY_CONTRADICTS,
+        contradiction_score=0.90,
+        relevance_score=0.90,
+        source_quality_score=0.95,
+        independence_score=1.0,
+    )
+    st = EvidenceState(atomic_claim_id=atomic_id, contradicting_evidence=[partial_ev])
+    res = evaluator.evaluate_atomic_claim(st)
+    assert res.verdict == AtomicClaimVerdict.CONFLICTED

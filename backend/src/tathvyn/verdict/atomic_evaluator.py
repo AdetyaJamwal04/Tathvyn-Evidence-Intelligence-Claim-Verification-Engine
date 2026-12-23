@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from tathvyn.common.enums import AtomicClaimVerdict, PassageOrigin
+from tathvyn.common.enums import AtomicClaimVerdict, EvidenceRelationship, PassageOrigin
 from tathvyn.common.models.evidence import Evidence, EvidenceState
 from tathvyn.verdict.sufficiency import (
     compute_cluster_saturated_weight,
@@ -107,6 +107,26 @@ class AtomicClaimVerdictEvaluator:
                 contradiction_weight=round(w_con, 4),
                 confidence=round(conf, 4),
                 rationale=f"Cluster-saturated supporting mass ({w_sup:.2f}) corroborates proposition.",
+            )
+
+        # Evidence explicitly marked PARTIALLY_CONTRADICTS / mixed partial signals reflects partial truth
+        has_partial_con = any(
+            e.relationship == EvidenceRelationship.PARTIALLY_CONTRADICTS
+            for e in evidence_state.contradicting_evidence
+        )
+        has_full_con = any(
+            e.relationship == EvidenceRelationship.CONTRADICTS
+            for e in evidence_state.contradicting_evidence
+        )
+        if con_qualified and has_partial_con and not has_full_con and w_con >= _DEFINITIVE_WEIGHT_THRESHOLD:
+            return AtomicVerdictEvaluation(
+                verdict=AtomicClaimVerdict.CONFLICTED,
+                support_weight=round(w_sup, 4),
+                contradiction_weight=round(w_con, 4),
+                confidence=0.65,
+                rationale=(
+                    f"Evidence explicitly partially contradicts/supports clauses (partial_con={w_con:.2f}, sup={w_sup:.2f})."
+                ),
             )
 
         # Symmetric definitive refutation gate (no asymmetrical bypass)

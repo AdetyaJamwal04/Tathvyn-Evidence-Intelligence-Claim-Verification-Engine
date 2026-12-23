@@ -94,3 +94,18 @@ def test_brier_multiclass_selective_risk_coverage_and_strict_lengths() -> None:
 
     with pytest.raises(ValueError):
         calculate_brier_score([float("nan")], [True])
+
+
+def test_zero_denominator_rates_return_none_na_and_wilson_ci() -> None:
+    """Zero coverage or zero predicted support/refute yields None (N/A) instead of misleading 0.0."""
+    y_true = ["SUPPORTED", "REFUTED", "INSUFFICIENT_EVIDENCE"]
+    y_pred = ["INSUFFICIENT_EVIDENCE", "INSUFFICIENT_EVIDENCE", "INSUFFICIENT_EVIDENCE"]
+    res = evaluate_benchmark_predictions(y_true=y_true, y_pred=y_pred, confidences=[0.2, 0.2, 0.2])
+
+    assert res.coverage == 0.0
+    assert res.selective_risk is None
+    assert res.definitive_precision is None
+    assert res.false_support_rate is None
+    assert res.false_refutation_rate is None
+    assert res.wilson_ci_accuracy is not None
+    assert 0.0 <= res.wilson_ci_accuracy[0] < res.accuracy < res.wilson_ci_accuracy[1] <= 1.0

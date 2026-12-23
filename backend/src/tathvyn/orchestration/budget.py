@@ -51,12 +51,12 @@ class UsageLedgerEntry(BaseModel):
 # Depth-specific budget specifications
 _DEFAULT_LIMITS: dict[ResearchDepth, BudgetLimits] = {
     ResearchDepth.FAST: BudgetLimits(
-        max_queries=3,
+        max_queries=5,
         max_iterations=0,
         max_tokens=16_000,
         max_latency_seconds=20.0,
-        max_llm_calls=2,
-        max_usd=0.016,
+        max_llm_calls=4,
+        max_usd=0.025,
     ),
     ResearchDepth.STANDARD: BudgetLimits(
         max_queries=6,

@@ -25,7 +25,7 @@ class GeminiSearchProvider(SearchProvider):
             api_key if api_key is not None else settings.gemini_api_key.get_secret_value()
         )
         self.api_key = raw_key.strip().strip("'\"").strip() if raw_key else ""
-        self.model_name = settings.llm_model_name or "gemini-2.5-flash"
+        self.model_name = settings.llm_model_name or "gemini-3.5-flash-lite"
         self._client: Any = None
 
     @property

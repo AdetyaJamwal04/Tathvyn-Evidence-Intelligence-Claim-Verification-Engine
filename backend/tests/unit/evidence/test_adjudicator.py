@@ -217,3 +217,33 @@ async def test_quota_and_budget_exhaustion_fail_closed_with_prompt_isolation() -
     )
     assert res_budget.status == AdjudicationStatus.UNAVAILABLE_BUDGET
     assert json.dumps({"ok": True})  # keep json import active if needed
+
+
+@pytest.mark.asyncio
+async def test_non_numerical_claim_allows_unknown_numerical_alignment_when_other_dims_aligned() -> None:
+    """Non-quantitative claims following Rule 5 (numerical_aligned=UNKNOWN) preserve SUPPORTS."""
+    p_text = "Tesla's Gigafactory Texas manufacturing plant operates in Austin, Texas."
+    p, doc, stance = _sample_passage(p_text)
+    atom = AtomicClaim(claim_id=uuid4(), text="Tesla operates Gigafactory Texas.")
+
+    ok_resp = BatchAdjudicationResponse(
+        judgments=[
+            PassageAdjudication(
+                passage_id=str(p.passage_id),
+                relationship=EvidenceRelationship.SUPPORTS,
+                cited_quote="Gigafactory Texas manufacturing plant operates in Austin, Texas.",
+                svo_role_match=AlignmentState.ALIGNED,
+                attribution_only=False,
+                modality_match=AlignmentState.ALIGNED,
+                negation_aligned=AlignmentState.ALIGNED,
+                temporal_aligned=AlignmentState.ALIGNED,
+                numerical_aligned=AlignmentState.UNKNOWN,
+                causal_supported=AlignmentState.UNKNOWN,
+                rationale="Direct operation confirmation without quantities.",
+            )
+        ]
+    )
+    res = await GeminiEvidenceAdjudicator(llm_client=_StubLLMClient(ok_resp)).adjudicate_batch(
+        atom, [(p, doc, stance, "")]
+    )
+    assert res.judgments_by_passage_id[p.passage_id].relationship == EvidenceRelationship.SUPPORTS

@@ -97,3 +97,30 @@ def test_decomposer_preserves_ast_operator_polarity_modality_and_truncation_flag
     atoms_many = decompose_claim(c_many)
     assert len(atoms_many) == 6
     assert c_many.decomposition_truncated is True
+
+
+def test_decomposer_repairs_subjectless_vp_list_and_general_shared_verbs() -> None:
+    """Subject is preserved for bare finite-verb list clauses and general shared-subject verbs."""
+    vp_list = "The Panama Canal connects the Atlantic and Pacific oceans, was completed by France in 1914, and is 50 miles long."
+    c_vp = Claim(
+        request_id=uuid4(),
+        raw_text=vp_list,
+        normalized_text=vp_list,
+        primary_type=ClaimType.COMPOUND,
+        content_hash="h_vp_list",
+    )
+    atoms_vp = decompose_claim(c_vp)
+    assert len(atoms_vp) >= 2
+    assert atoms_vp[-1].text.startswith("The Panama Canal is 50 miles long")
+
+    apollo = "Apollo 11 landed astronauts on the Moon in July 1969 and established a permanent lunar base."
+    c_ap = Claim(
+        request_id=uuid4(),
+        raw_text=apollo,
+        normalized_text=apollo,
+        primary_type=ClaimType.COMPOUND,
+        content_hash="h_ap",
+    )
+    atoms_ap = decompose_claim(c_ap)
+    assert len(atoms_ap) == 2
+    assert atoms_ap[1].text.startswith("Apollo 11 established a permanent lunar base")

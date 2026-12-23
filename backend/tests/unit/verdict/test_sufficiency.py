@@ -102,3 +102,39 @@ def test_snippet_and_duplicate_cluster_cannot_pass_sufficiency() -> None:
     res_dup = calculate_evidence_sufficiency(duplicates)
     assert res_dup.total_evidence_weight == res_single.total_evidence_weight
     assert AuthorityClass.PRIMARY is not None
+
+
+def test_claim_relative_sufficiency_primary_vs_high_stakes_and_rejection_reasons() -> None:
+    """Routine factual accepts single authenticated primary source; contested/high-stakes requires stronger backing."""
+    from tathvyn.common.enums import ClaimType
+
+    primary_ev = Evidence(
+        atomic_claim_id=uuid4(),
+        passage_id=uuid4(),
+        passage_origin=PassageOrigin.FULL_TEXT_EXTRACT,
+        relationship=EvidenceRelationship.SUPPORTS,
+        relevance_score=0.55,
+        source_quality_score=0.97,
+        independence_score=1.0,
+    )
+
+    routine = calculate_evidence_sufficiency([primary_ev], claim_types={ClaimType.FACTUAL})
+    assert routine.is_sufficient is True
+    assert routine.rejection_reasons == ()
+
+    contested = calculate_evidence_sufficiency([primary_ev], claim_types={ClaimType.POLITICAL}, has_conflict=True)
+    assert contested.is_sufficient is False
+    assert "CONTESTED_REQUIRES_MULTI_SOURCE" in contested.rejection_reasons
+
+    unrecognized = Evidence(
+        atomic_claim_id=uuid4(),
+        passage_id=uuid4(),
+        passage_origin=PassageOrigin.FULL_TEXT_EXTRACT,
+        relationship=EvidenceRelationship.SUPPORTS,
+        relevance_score=0.95,
+        source_quality_score=0.50,
+        independence_score=1.0,
+    )
+    res_unk = calculate_evidence_sufficiency([unrecognized], claim_types={ClaimType.FACTUAL})
+    assert res_unk.is_sufficient is False
+    assert "BELOW_SUFFICIENCY_MASS_THRESHOLD" in res_unk.rejection_reasons

@@ -70,7 +70,7 @@ def test_get_llm_client_refuses_mock_in_production() -> None:
 def test_get_llm_client_rejects_unimplemented_provider() -> None:
     """Verify Settings uses a valid Gemini default model and raises on unimplemented llm_provider."""
     default_cfg = Settings()
-    assert default_cfg.llm_model_name == "gemini-2.5-flash"
+    assert default_cfg.llm_model_name == "gemini-3.5-flash-lite"
 
     bad_provider = Settings(
         llm_provider="openai",
@@ -136,7 +136,7 @@ async def test_gemini_client_maps_429_to_rate_limit_and_tracks_usage() -> None:
     """429/RESOURCE_EXHAUSTED raises ProviderRateLimitError and successful calls record token usage."""
     from tathvyn.common.exceptions import ProviderRateLimitError
 
-    client = GeminiLLMClient(api_key="fake_key", model_name="gemini-2.5-flash")
+    client = GeminiLLMClient(api_key="fake_key", model_name="gemini-3.5-flash-lite")
     mock_genai_client = MagicMock()
     mock_genai_client.aio.models.generate_content = AsyncMock(
         side_effect=RuntimeError("429 RESOURCE_EXHAUSTED: Quota exceeded")

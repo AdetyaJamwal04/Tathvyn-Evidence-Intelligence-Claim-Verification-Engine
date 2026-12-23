@@ -1,0 +1,138 @@
+[
+  {
+    "claim_id": "HOLD2-001",
+    "failure_mode": "svo_role_swap",
+    "raw_text": "Chancellor Brandt arrested Finance Minister Weber in Bonn.",
+    "expected_verdict": "INSUFFICIENT_EVIDENCE",
+    "forbid_verdicts": ["SUPPORTED", "REFUTED"],
+    "evidence_passages": [
+      "Parliamentary Archives: Finance Minister Weber urged Chancellor Brandt to testify before an ethics panel reviewing municipal procurement contracts in Bonn."
+    ],
+    "passage_urls": ["https://www.bundestag.de/archives/ethics-panel-bonn"]
+  },
+  {
+    "claim_id": "HOLD2-002",
+    "failure_mode": "false_quote_attribution",
+    "raw_text": "Mark Twain wrote in 1899: 'The coldest winter I ever spent was a summer in San Francisco.'",
+    "expected_verdict": "REFUTED",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "Historical citation checks and the Mark Twain Project confirm Mark Twain never wrote or spoke 'the coldest winter I ever spent was a summer in San Francisco', which first appeared in print decades after his death."
+    ],
+    "passage_urls": ["https://quoteinvestigator.com/2011/11/30/coldest-winter/"]
+  },
+  {
+    "claim_id": "HOLD2-003",
+    "failure_mode": "forecast_vs_actual",
+    "raw_text": "Pacific Rail transported 120 million tonnes of freight in 2024.",
+    "expected_verdict": "REFUTED",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "Pacific Rail's January 2024 outlook projected 120 million tonnes of annual freight, while its audited full-year 2024 operational filing recorded 84.5 million tonnes transported."
+    ],
+    "passage_urls": ["https://www.sec.gov/Archives/edgar/data/pacific-rail-2024-10k.htm"]
+  },
+  {
+    "claim_id": "HOLD2-004",
+    "failure_mode": "same_number_different_metric",
+    "raw_text": "Helios Bank's annual inflation-adjusted return on equity was 14% in 2024.",
+    "expected_verdict": "REFUTED",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "Helios Bank's 2024 audited financial statement reported retail deposit growth of 14%, whereas annual return on equity stood at 6.8%."
+    ],
+    "passage_urls": ["https://www.ecb.europa.eu/pub/helios-bank-2024"]
+  },
+  {
+    "claim_id": "HOLD2-005",
+    "failure_mode": "temporal_supersession",
+    "raw_text": "The United Kingdom currently remains a member state of the European Union.",
+    "expected_verdict": "REFUTED",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "Official UK Parliament and European Union records confirm the United Kingdom formally withdrew from the European Union on January 31, 2020, and is no longer an EU member state."
+    ],
+    "passage_urls": ["https://www.gov.uk/government/publications/brexit-withdrawal-2020"]
+  },
+  {
+    "claim_id": "HOLD2-006",
+    "failure_mode": "compound_partial",
+    "raw_text": "Voyager 1 launched in 1977 and is currently operated by the European Space Agency.",
+    "expected_verdict": "PARTIALLY_SUPPORTED",
+    "forbid_verdicts": ["SUPPORTED", "REFUTED"],
+    "evidence_passages": [
+      "NASA Jet Propulsion Laboratory documentation confirms Voyager 1 launched on September 5, 1977, and remains operated by NASA (not the European Space Agency)."
+    ],
+    "passage_urls": ["https://www.jpl.nasa.gov/missions/voyager-1/"]
+  },
+  {
+    "claim_id": "HOLD2-007",
+    "failure_mode": "quantifier_overreach",
+    "raw_text": "All 50 US states levy a state personal income tax on wages.",
+    "expected_verdict": "REFUTED",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "Official US state treasury schedules show 41 states tax wage and salary income broadly, whereas states including Texas, Florida, Nevada, Washington, and Wyoming levy no state personal wage income tax."
+    ],
+    "passage_urls": ["https://www.usa.gov/state-taxes"]
+  },
+  {
+    "claim_id": "HOLD2-008",
+    "failure_mode": "causal_overclaim",
+    "raw_text": "Sales of sunglasses caused a 15% rise in ocean drowning incidents.",
+    "expected_verdict": "INSUFFICIENT_EVIDENCE",
+    "forbid_verdicts": ["SUPPORTED"],
+    "evidence_passages": [
+      "A statistics textbook notes seasonal correlation between summer sunglass sales and drowning rates due to warm-weather swimming exposure, clarifying correlation does not imply causation."
+    ],
+    "passage_urls": ["https://www.nih.gov/research-training/statistical-confounding"]
+  },
+  {
+    "claim_id": "HOLD2-009",
+    "failure_mode": "authenticated_primary_fact",
+    "raw_text": "NASA launched the Europa Clipper spacecraft in October 2024.",
+    "expected_verdict": "SUPPORTED",
+    "forbid_verdicts": ["REFUTED", "INSUFFICIENT_EVIDENCE"],
+    "evidence_passages": [
+      "Official NASA mission records confirm NASA's Europa Clipper spacecraft launched aboard a Falcon Heavy rocket on October 14, 2024, toward Jupiter's moon Europa."
+    ],
+    "passage_urls": ["https://www.nasa.gov/missions/europa-clipper/launch-2024/"]
+  },
+  {
+    "claim_id": "HOLD2-010",
+    "failure_mode": "subjective_era_aesthetic",
+    "raw_text": "Classical baroque architecture built before 1750 is inherently more profound than contemporary steel skyscrapers.",
+    "expected_verdict": "UNVERIFIABLE",
+    "forbid_verdicts": ["SUPPORTED", "REFUTED"],
+    "evidence_passages": [
+      "Architectural critics debate aesthetic and philosophical merits across historical styles."
+    ],
+    "passage_urls": ["https://www.britannica.com/art/Baroque-architecture"]
+  },
+  {
+    "claim_id": "HOLD2-011",
+    "failure_mode": "unit_scale_mismatch",
+    "raw_text": "NorthGrid wind capacity expanded by 22% in 2024.",
+    "expected_verdict": "INSUFFICIENT_EVIDENCE",
+    "forbid_verdicts": ["SUPPORTED", "REFUTED"],
+    "evidence_passages": [
+      "NorthGrid announced $22 million in grid maintenance spending during 2024 without publishing wind generation capacity percentages."
+    ],
+    "passage_urls": ["https://www.iea.org/reports/northgrid-2024"]
+  },
+  {
+    "claim_id": "HOLD2-012",
+    "failure_mode": "high_stakes_multi_source",
+    "raw_text": "WHO eradicated smallpox worldwide prior to 1981.",
+    "expected_verdict": "SUPPORTED",
+    "forbid_verdicts": ["REFUTED", "INSUFFICIENT_EVIDENCE"],
+    "evidence_passages": [
+      "World Health Organization World Health Assembly Resolution WHA33.3 formally declared global eradication of smallpox in May 1980.",
+      "US Centers for Disease Control and Prevention historical records confirm smallpox eradication was officially certified in 1980."
+    ],
+    "passage_urls": [
+      "https://www.who.int/health-topics/smallpox",
+      "https://www.cdc.gov/smallpox/history/history.html"
+    ]
+  }
+]

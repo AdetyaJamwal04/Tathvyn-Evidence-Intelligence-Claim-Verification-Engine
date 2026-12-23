@@ -35,9 +35,13 @@ class BenchmarkMetricsResult(NamedTuple):
     confusion_matrix: dict[str, dict[str, int]]
     brier_correctness: float = 0.0
     brier_multiclass: float | None = None
-    selective_risk: float = 0.0
+    selective_risk: float | None = None
     coverage: float = 1.0
     operational_error_count: int = 0
+    definitive_precision: float | None = None
+    false_support_rate: float | None = None
+    false_refutation_rate: float | None = None
+    wilson_ci_accuracy: tuple[float, float] | None = None
 
 
 _DEFINITIVE_VERDICTS = frozenset({
@@ -199,6 +203,19 @@ def calculate_multiclass_brier_score(
     return round(total_sq_error / len(y_true), 4)
 
 
+def calculate_wilson_ci(successes: int, total: int, z: float = 1.96) -> tuple[float, float] | None:
+    """Compute exact binomial Wilson score confidence interval (lower, upper) for total > 0."""
+    if total <= 0:
+        return None
+    p = successes / total
+    denom = 1.0 + (z * z) / total
+    center = p + (z * z) / (2.0 * total)
+    margin = z * math.sqrt((p * (1.0 - p) + (z * z) / (4.0 * total)) / total)
+    low = max(0.0, (center - margin) / denom)
+    high = min(1.0, (center + margin) / denom)
+    return (round(low, 4), round(high, 4))
+
+
 def evaluate_benchmark_predictions(
     y_true: list[str],
     y_pred: list[str],
@@ -230,9 +247,13 @@ def evaluate_benchmark_predictions(
             confusion_matrix={},
             brier_correctness=0.0,
             brier_multiclass=None,
-            selective_risk=0.0,
+            selective_risk=None,
             coverage=0.0,
             operational_error_count=0,
+            definitive_precision=None,
+            false_support_rate=None,
+            false_refutation_rate=None,
+            wilson_ci_accuracy=None,
         )
 
     verdict_labels = labels or ALL_VERDICTS
@@ -256,10 +277,30 @@ def evaluate_benchmark_predictions(
 
     definitive_indices = [idx for idx, pred in enumerate(y_pred) if pred in _DEFINITIVE_VERDICTS]
     coverage = len(definitive_indices) / total
-    selective_risk = (
-        sum(1.0 for idx in definitive_indices if not correct_flags[idx]) / len(definitive_indices)
-        if definitive_indices
-        else 0.0
+    if definitive_indices:
+        def_wrong = sum(1.0 for idx in definitive_indices if not correct_flags[idx])
+        def_correct = len(definitive_indices) - def_wrong
+        selective_risk: float | None = round(def_wrong / len(definitive_indices), 4)
+        definitive_precision: float | None = round(def_correct / len(definitive_indices), 4)
+    else:
+        selective_risk = None
+        definitive_precision = None
+
+    supp_indices = [
+        idx
+        for idx, pred in enumerate(y_pred)
+        if pred in (InternalVerdict.SUPPORTED.value, InternalVerdict.PARTIALLY_SUPPORTED.value)
+    ]
+    false_support_rate: float | None = (
+        round(sum(1.0 for idx in supp_indices if not correct_flags[idx]) / len(supp_indices), 4)
+        if supp_indices
+        else None
+    )
+    ref_indices = [idx for idx, pred in enumerate(y_pred) if pred == InternalVerdict.REFUTED.value]
+    false_refutation_rate: float | None = (
+        round(sum(1.0 for idx in ref_indices if not correct_flags[idx]) / len(ref_indices), 4)
+        if ref_indices
+        else None
     )
 
     op_errors = (
@@ -271,6 +312,7 @@ def evaluate_benchmark_predictions(
         if stop_reasons is not None
         else 0
     )
+    correct_total = sum(1 for c in correct_flags if c)
 
     return BenchmarkMetricsResult(
         accuracy=round(accuracy, 4),
@@ -283,7 +325,11 @@ def evaluate_benchmark_predictions(
         confusion_matrix=matrix,
         brier_correctness=brier_corr,
         brier_multiclass=brier_multi,
-        selective_risk=round(selective_risk, 4),
+        selective_risk=selective_risk,
         coverage=round(coverage, 4),
         operational_error_count=op_errors,
+        definitive_precision=definitive_precision,
+        false_support_rate=false_support_rate,
+        false_refutation_rate=false_refutation_rate,
+        wilson_ci_accuracy=calculate_wilson_ci(correct_total, total),
     )

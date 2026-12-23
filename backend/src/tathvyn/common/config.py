@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr = Field(default=SecretStr(""), alias="ANTHROPIC_API_KEY")
     openai_api_key: SecretStr = Field(default=SecretStr(""), alias="OPENAI_API_KEY")
     llm_provider: str = Field(default="gemini", description="'gemini', 'openai', 'anthropic', or 'mock'")
-    llm_model_name: str = Field(default="gemini-2.5-flash", description="Model name for reasoning/synthesis")
+    llm_model_name: str = Field(default="gemini-3.5-flash-lite", description="Model name for reasoning/synthesis")
 
     # API Security, Mock Policy & Worker Execution Mode
     api_key: SecretStr = Field(default=SecretStr(""), alias="TATHVYN_API_KEY")
