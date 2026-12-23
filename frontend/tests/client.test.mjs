@@ -75,11 +75,15 @@ test('streamVerifyClaim does not retry /check on HTTP 422 validation error', asy
   }
 });
 
-test('streamVerifyClaim falls back to /check on HTTP 502 and recovers', async () => {
+test('streamVerifyClaim falls back to /check on HTTP 502 with identical idempotency key and request_id', async () => {
   const calls = [];
   const origFetch = globalThis.fetch;
-  globalThis.fetch = async (url) => {
-    calls.push(url);
+  globalThis.fetch = async (url, init) => {
+    calls.push({
+      url,
+      idem: init?.headers?.['X-Idempotency-Key'],
+      body: JSON.parse(init?.body || '{}'),
+    });
     if (url.endsWith('/verify/stream')) {
       return new Response(JSON.stringify({ detail: 'Bad gateway' }), { status: 502 });
     }
@@ -88,7 +92,14 @@ test('streamVerifyClaim falls back to /check on HTTP 502 and recovers', async ()
   try {
     const res = await streamVerifyClaim('Water boils at 100C', 'STANDARD');
     assert.equal(res.verdict, 'SUPPORTED');
-    assert.deepEqual(calls, ['/api/v1/verify/stream', '/api/v1/check']);
+    assert.equal(calls.length, 2);
+    assert.deepEqual(
+      calls.map((c) => c.url),
+      ['/api/v1/verify/stream', '/api/v1/check']
+    );
+    assert.ok(calls[0].idem);
+    assert.equal(calls[0].idem, calls[1].idem);
+    assert.equal(calls[0].body.request_id, calls[1].body.request_id);
   } finally {
     globalThis.fetch = origFetch;
   }

@@ -46,3 +46,25 @@ def test_no_conflicts_on_unanimous_support() -> None:
 
     conflicts = detector.detect_conflicts(atomic_id, [ev1, ev2])
     assert len(conflicts) == 0
+
+
+def test_neutral_unrelated_temporal_passage_never_flags_temporal_conflict() -> None:
+    """Neutral off-topic passage referencing a different year does not flag TEMPORAL_CONFLICT against support."""
+    detector = ConflictDetector()
+    atomic_id = uuid4()
+
+    ev_sup = Evidence(
+        atomic_claim_id=atomic_id,
+        passage_id=uuid4(),
+        relationship=EvidenceRelationship.SUPPORTS,
+        temporal_validity_status="VALID",
+    )
+    ev_other_clause_neutral = Evidence(
+        atomic_claim_id=atomic_id,
+        passage_id=uuid4(),
+        relationship=EvidenceRelationship.NEUTRAL,
+        temporal_validity_status="TEMPORAL_DISCREPANCY",
+    )
+
+    conflicts = detector.detect_conflicts(atomic_id, [ev_sup, ev_other_clause_neutral])
+    assert len(conflicts) == 0

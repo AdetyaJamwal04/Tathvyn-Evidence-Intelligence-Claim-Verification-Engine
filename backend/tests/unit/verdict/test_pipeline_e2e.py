@@ -10,13 +10,17 @@ from tathvyn.retrieval.providers.mock import MockDocumentFetcher, MockSearchProv
 
 
 @pytest.mark.asyncio
-async def test_pipeline_e2e_supported_claim() -> None:
+async def test_pipeline_e2e_supported_claim(unit_adjudicator: object) -> None:
     """Verify end-to-end flow from raw claim to SUPPORTED VerdictDecision."""
     search_mock = MockSearchProvider()
     fetch_mock = MockDocumentFetcher()
     reranker_mock = MockRerankerModel()
     nli_mock = MockNLIModel()
-    ev_engine = EvidenceAssessmentEngine(reranker=reranker_mock, nli_model=nli_mock)
+    ev_engine = EvidenceAssessmentEngine(
+        reranker=reranker_mock,
+        nli_model=nli_mock,
+        adjudicator=unit_adjudicator,  # type: ignore[arg-type]
+    )
 
     engine = AdaptiveResearchEngine(
         search_provider=search_mock,
@@ -47,5 +51,8 @@ async def test_pipeline_e2e_unverifiable_opinion() -> None:
 
     assert decision.verdict == InternalVerdict.UNVERIFIABLE
     assert decision.public_label == PublicVerdict.UNVERIFIABLE
-    assert decision.confidence == 1.0
+    assert decision.evidence_sufficiency == 0.0
+    assert decision.sufficiency_applicable is False
+    assert decision.abstention_confidence is not None
+    assert 0.50 <= decision.confidence <= 0.92
     assert decision.stop_reason == "UNVERIFIABLE"

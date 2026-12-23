@@ -1,0 +1,80 @@
+{
+  "manifest_version": "1.0.0",
+  "release_classification": "RELEASE_BLOCKED",
+  "release_blockers": [
+    "critical_safety_violation: consumed adversarial regression produced 5 forbidden verdict hits under SELECTIVE_HYBRID — 4 unsafe factual assertions (HOLD-001 predicted REFUTED, HOLD-003 predicted SUPPORTED, HOLD2-003 predicted SUPPORTED, HOLD2-012 predicted REFUTED) and 1 conservative abstention forbidden by fixture (HOLD-009 predicted INSUFFICIENT_EVIDENCE); confidence-only >=0.92 local NLI exemption bypassed Gemini contextual adjudication on the unsafe assertions",
+    "unverified_blind_test_ground_truth: 60/60 blind_test.jsonl records are MACHINE_DRAFT_UNREVIEWED / NEEDS_REVIEW (secondary VALIDATION_INCOMPLETE condition)"
+  ],
+  "frozen_candidate_commit": "76e0163",
+  "branch": "fix/option-a-plus-epistemic-remediation",
+  "deployment_authorized": false,
+  "selected_configuration": {
+    "experiment_id": "v2_t11_blind_blind_test_selective_hybrid",
+    "routing_mode": "SELECTIVE_HYBRID",
+    "selective_local_confidence_threshold": 0.92,
+    "prompt_version": "v2.0",
+    "calibration_artifact": "backend/src/tathvyn/verdict/calibration_params_v2.json",
+    "calibration_version": "v2-cal60-selective-hybrid",
+    "models": {
+      "embedding": "BAAI/bge-small-en-v1.5",
+      "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+      "nli": "cross-encoder/nli-distilroberta-base",
+      "adjudicator": "gemini-3.5-flash-lite"
+    },
+    "budget_profiles": {
+      "FAST": {"max_tokens": 16000, "max_passage_tokens": 40000, "max_local_tokens": 50000, "max_queries": 5, "max_llm_calls": 4, "max_usd": 0.025},
+      "STANDARD": {"max_tokens": 32000, "max_passage_tokens": 80000, "max_local_tokens": 100000, "max_queries": 6, "max_llm_calls": 5, "max_usd": 0.035},
+      "DEEP": {"max_tokens": 60000, "max_passage_tokens": 150000, "max_local_tokens": 180000, "max_queries": 10, "max_llm_calls": 8, "max_usd": 0.055}
+    }
+  },
+  "corpus_manifest": {
+    "version": "2.0.0",
+    "path": "backend/tests/benchmarks/data/v2/manifest.json",
+    "file_checksums": {
+      "dev.jsonl": "a343b5dd52521df1fadf56565486868f90db610e6cc1ffde873da4ed78e631c3",
+      "cal.jsonl": "0b10a062775c3ef0113309f420ba3371d9c8f110ee368cc6e596a53c77484f4b",
+      "blind_test.jsonl": "a714c15f5d0946a27f8b6e27e9233eb2059465a277777bd0490497a4a"
+    }
+  },
+  "blind_test_metrics": {
+    "n": 60,
+    "accuracy": 0.9667,
+    "wilson_ci_95": [0.8864, 0.9908],
+    "macro_f1": 0.97,
+    "weighted_f1": 0.9675,
+    "definitive_precision": 1.0,
+    "coverage": 0.7667,
+    "selective_risk": 0.0,
+    "ece": 0.1695,
+    "brier_correctness": 0.1081,
+    "brier_multiclass": null,
+    "forbidden_hits": 0,
+    "passage_level_accuracy_post_clamp": 0.8659,
+    "passage_level_total": 82,
+    "retrieval_recall_at_5": 1.0,
+    "retrieval_ndcg_at_5": 0.9704
+  },
+  "consumed_regression_metrics": {
+    "HOLD10": {"n": 10, "accuracy": 0.5, "macro_f1": 0.5667, "definitive_precision": 0.6, "coverage": 0.5, "selective_risk": 0.4, "forbidden_hits": 3},
+    "HOLD2_12": {"n": 12, "accuracy": 0.5833, "macro_f1": 0.5333, "definitive_precision": 0.6667, "coverage": 0.5, "selective_risk": 0.3333, "forbidden_hits": 2}
+  },
+  "operational_metrics": {
+    "cold_start_s": 13.027,
+    "peak_rss_mb": 1512.0,
+    "peak_rss_gib": 1.477,
+    "concurrency_4x_elapsed_ms": 15.39,
+    "live_fast_p50_ms": 13468.65,
+    "live_fast_p95_ms": 17944.13,
+    "live_fast_p99_ms": 18183.46
+  },
+  "expenditure": {
+    "max_authorized_usd": 2.0,
+    "metered_estimated_consumption_usd": 0.437713,
+    "remaining_authorized_usd": 1.562287,
+    "actual_billed_usd": null,
+    "gemini_calls": 319,
+    "gemini_tokens_total": 393960,
+    "tavily_calls": 16,
+    "failed_attempts": 0
+  }
+}

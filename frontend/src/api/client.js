@@ -23,6 +23,17 @@ export function sanitizeCitationUrl(url) {
   }
 }
 
+function _generateRequestId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
 const BASE_URL = resolveBaseUrl();
 
 /**
@@ -35,6 +46,7 @@ const BASE_URL = resolveBaseUrl();
  */
 export async function streamVerifyClaim(claim, depth = 'FAST', onStageUpdate = () => {}) {
   const normalizedDepth = (depth || 'FAST').toUpperCase();
+  const requestId = _generateRequestId();
 
   try {
     onStageUpdate({
@@ -47,8 +59,9 @@ export async function streamVerifyClaim(claim, depth = 'FAST', onStageUpdate = (
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'text/event-stream',
+        'X-Idempotency-Key': requestId,
       },
-      body: JSON.stringify({ claim, depth: normalizedDepth }),
+      body: JSON.stringify({ claim, depth: normalizedDepth, request_id: requestId }),
     });
 
     if (!response.ok) {
@@ -108,14 +121,14 @@ export async function streamVerifyClaim(claim, depth = 'FAST', onStageUpdate = (
     }
     console.warn('Streaming error, falling back to standard verification endpoint:', error);
     // Fallback to synchronous endpoint only on transport/5xx/truncated stream failures
-    return await fallbackSyncVerify(claim, normalizedDepth, onStageUpdate);
+    return await fallbackSyncVerify(claim, normalizedDepth, onStageUpdate, requestId);
   }
 }
 
 /**
- * Fallback to standard synchronous check endpoint
+ * Fallback to standard synchronous check endpoint preserving exact idempotency key
  */
-async function fallbackSyncVerify(claim, depth, onStageUpdate) {
+async function fallbackSyncVerify(claim, depth, onStageUpdate, requestId) {
   onStageUpdate({
     stage: 'SEARCHING',
     message: 'Evaluating multi-source evidence...',
@@ -123,8 +136,11 @@ async function fallbackSyncVerify(claim, depth, onStageUpdate) {
 
   const res = await fetch(`${BASE_URL}/api/v1/check`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ claim, depth }),
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Idempotency-Key': requestId,
+    },
+    body: JSON.stringify({ claim, depth, request_id: requestId }),
   });
 
   if (!res.ok) {

@@ -55,3 +55,30 @@ def test_conflict_resolution_query_formulation() -> None:
 
     assert len(queries) == 1
     assert "official archives" in queries[0][1]
+
+
+def test_counterevidence_and_primary_source_formulation() -> None:
+    """Verify counterevidence and entity-aware primary-source formulation plus word-boundary 'who' guard."""
+    formulator = QueryFormulator()
+    ac_who_pronoun = AtomicClaim(
+        claim_id=uuid4(), text="The author who wrote the novel lived in Chicago."
+    )
+    ac_who_org = AtomicClaim(
+        claim_id=uuid4(), text="WHO declared the outbreak an emergency in 2020."
+    )
+
+    assert formulator.requires_primary_source(ac_who_pronoun) is False
+    assert formulator.requires_primary_source(ac_who_org) is True
+
+    counter_qs = formulator.formulate_counterevidence_queries(
+        [ac_who_org], past_queries=["WHO declared the outbreak an emergency in 2020."]
+    )
+    assert len(counter_qs) == 1
+    assert counter_qs[0][0] == ac_who_org.atomic_claim_id
+    assert any(tok in counter_qs[0][1].lower() for tok in ("fact check", "debunked", "dispute"))
+
+    primary_qs = formulator.formulate_primary_source_queries(
+        [ac_who_org], past_queries=[], max_queries=2
+    )
+    assert len(primary_qs) == 1
+    assert "site:who.int" in primary_qs[0][1]

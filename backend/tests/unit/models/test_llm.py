@@ -70,7 +70,7 @@ def test_get_llm_client_refuses_mock_in_production() -> None:
 def test_get_llm_client_rejects_unimplemented_provider() -> None:
     """Verify Settings uses a valid Gemini default model and raises on unimplemented llm_provider."""
     default_cfg = Settings()
-    assert default_cfg.llm_model_name == "gemini-2.5-flash"
+    assert default_cfg.llm_model_name == "gemini-3.5-flash-lite"
 
     bad_provider = Settings(
         llm_provider="openai",
@@ -129,3 +129,30 @@ async def test_gemini_client_error_handling() -> None:
         pytest.raises(ProviderError, match="Gemini generation error"),
     ):
         await client.generate_text("Prompt that causes quota error")
+
+
+@pytest.mark.asyncio
+async def test_gemini_client_maps_429_to_rate_limit_and_tracks_usage() -> None:
+    """429/RESOURCE_EXHAUSTED raises ProviderRateLimitError and successful calls record token usage."""
+    from tathvyn.common.exceptions import ProviderRateLimitError
+
+    client = GeminiLLMClient(api_key="fake_key", model_name="gemini-3.5-flash-lite")
+    mock_genai_client = MagicMock()
+    mock_genai_client.aio.models.generate_content = AsyncMock(
+        side_effect=RuntimeError("429 RESOURCE_EXHAUSTED: Quota exceeded")
+    )
+
+    with (
+        patch.object(client, "_get_client", return_value=mock_genai_client),
+        pytest.raises(ProviderRateLimitError),
+    ):
+        await client.generate_structured("Check evidence", SampleStructuredOutput)
+
+    ok_response = MagicMock()
+    ok_response.text = '{"summary": "Ok", "key_points": ["a"], "confidence": 0.9}'
+    ok_response.usage_metadata = MagicMock(prompt_token_count=120, candidates_token_count=35)
+    mock_genai_client.aio.models.generate_content = AsyncMock(return_value=ok_response)
+
+    with patch.object(client, "_get_client", return_value=mock_genai_client):
+        await client.generate_structured("Check evidence", SampleStructuredOutput)
+    assert client.last_usage == (120, 35)

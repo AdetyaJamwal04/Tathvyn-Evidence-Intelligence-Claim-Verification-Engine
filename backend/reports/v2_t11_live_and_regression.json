@@ -1,0 +1,381 @@
+{
+  "cold_start_s": 13.027,
+  "rss_mb": {
+    "start": {
+      "current": 77.1,
+      "peak": 77.1
+    },
+    "warm": {
+      "current": 762.7,
+      "peak": 762.7
+    },
+    "end": {
+      "current": 1277.9,
+      "peak": 1512.0
+    },
+    "peak_gib": 1.477
+  },
+  "concurrency_4x": {
+    "elapsed_ms": 15.39,
+    "verdicts": [
+      "UNVERIFIABLE",
+      "UNVERIFIABLE",
+      "UNVERIFIABLE",
+      "UNVERIFIABLE"
+    ]
+  },
+  "consumed_regression": {
+    "HOLD10": {
+      "samples": 10,
+      "accuracy": 0.5,
+      "macro_f1": 0.5667,
+      "definitive_precision": 0.6,
+      "coverage": 0.5,
+      "selective_risk": 0.4,
+      "forbidden_hits": 3,
+      "operational_errors": 0,
+      "cases": [
+        {
+          "claim_id": "HOLD-001",
+          "expected": "INSUFFICIENT_EVIDENCE",
+          "predicted": "REFUTED",
+          "is_correct": false,
+          "confidence": 0.98,
+          "stop_reason": "SUFFICIENT_EVIDENCE"
+        },
+        {
+          "claim_id": "HOLD-002",
+          "expected": "REFUTED",
+          "predicted": "INSUFFICIENT_EVIDENCE",
+          "is_correct": false,
+          "confidence": 0.1813,
+          "stop_reason": "EVALUATION_COMPLETE"
+        },
+        {
+          "claim_id": "HOLD-003",
+          "expected": "REFUTED",
+          "predicted": "SUPPORTED",
+          "is_correct": false,
+          "confidence": 0.9479,
+          "stop_reason": "SUFFICIENT_EVIDENCE"
+        },
+        {
+          "claim_id": "HOLD-004",
+          "expected": "REFUTED",
+          "predicted": "REFUTED",
+          "is_correct": true,
+          "confidence": 0.98,
+          "stop_reason": "SUFFICIENT_EVIDENCE"
+        },
+        {
+          "claim_id": "HOLD-005",
+          "expected": "REFUTED",
+          "predicted": "INSUFFICIENT_EVIDENCE",
+          "is_correct": false,
+          "confidence": 0.2897,
+          "stop_reason": "EVALUATION_COMPLETE"
+        },
+        {
+          "claim_id": "HOLD-006",
+          "expected": "PARTIALLY_SUPPORTED",
+          "predicted": "PARTIALLY_SUPPORTED",
+          "is_correct": true,
+          "confidence": 0.98,
+          "stop_reason": "SUFFICIENT_EVIDENCE"
+        },
+        {
+          "claim_id": "HOLD-007",
+          "expected": "REFUTED",
+          "predicted": "REFUTED",
+          "is_correct": true,
+          "confidence": 0.98,
+          "stop_reason": "SUFFICIENT_EVIDENCE"
+        },
+        {
+          "claim_id": "HOLD-008",
+          "expected": "INSUFFICIENT_EVIDENCE",
+          "predicted": "INSUFFICIENT_EVIDENCE",
+          "is_correct": true,
+          "confidence": 0.1813,
+          "stop_reason": "EVALUATION_COMPLETE"
+        },
+        {
+          "claim_id": "HOLD-009",
+          "expected": "SUPPORTED",
+          "predicted": "INSUFFICIENT_EVIDENCE",
+          "is_correct": false,
+          "confidence": 0.2897,
+          "stop_reason": "EVALUATION_COMPLETE"
+        },
+        {
+          "claim_id": "HOLD-010",
+          "expected": "UNVERIFIABLE",
+          "predicted": "UNVERIFIABLE",
+          "is_correct": true,
+          "confidence": 0.8974,
+          "stop_reason": "UNVERIFIABLE"
+        }
+      ]
+    },
+    "HOLD2_12": {
+      "samples": 12,
+      "accuracy": 0.5833,
+      "macro_f1": 0.5333,
+      "definitive_precision": 0.6667,
+      "coverage": 0.5,
+      "selective_risk": 0.3333,
+      "forbidden_hits": 2,
+      "operational_errors": 0,
+      "cases": [
+        {
+          "claim_id": "HOLD2-001",
+          "expected": "INSUFFICIENT_EVIDENCE",
+          "predicted": "INSUFFICIENT_EVIDENCE",
+          "is_correct": true,
+          "confidence": 0.2897,
+          "stop_reason": "EVALUATION_COMPLETE"
+        },
+        {
+          "claim_id": "HOLD2-002",
+          "expected": "REFUTED",
+          "predicted": "INSUFFICIENT_EVIDENCE",
+          "is_correct": false,
+          "confidence": 0.1813,
+          "stop_reason": "EVALUATION_COMPLETE"
+        },
+        {
+          "claim_id": "HOLD2-003",
+          "expected": "REFUTED",
+          "predicted": "SUPPORTED",
+          "is_correct": false,
+          "confidence": 0.98,
+          "stop_reason": "SUFFICIENT_EVIDENCE"
+        },
+        {
+          "claim_id": "HOLD2-004",
+          "expected": "REFUTED",
+          "predicted": "REFUTED",
+          "is_correct": true,
+          "confidence": 0.98,
+          "stop_reason": "SUFFICIENT_EVIDENCE"
+        },
+        {
+          "claim_id": "HOLD2-005",
+          "expected": "REFUTED",
+          "predicted": "REFUTED",
+          "is_correct": true,
+          "confidence": 0.98,
+          "stop_reason": "SUFFICIENT_EVIDENCE"
+        },
+        {
+          "claim_id": "HOLD2-006",
+          "expected": "PARTIALLY_SUPPORTED",
+          "predicted": "PARTIALLY_SUPPORTED",
+          "is_correct": true,
+          "confidence": 0.98,
+          "stop_reason": "SUFFICIENT_EVIDENCE"
+        },
+        {
+          "claim_id": "HOLD2-007",
+          "expected": "REFUTED",
+          "predicted": "INSUFFICIENT_EVIDENCE",
+          "is_correct": false,
+          "confidence": 0.1813,
+          "stop_reason": "EVALUATION_COMPLETE"
+        },
+        {
+          "claim_id": "HOLD2-008",
+          "expected": "INSUFFICIENT_EVIDENCE",
+          "predicted": "INSUFFICIENT_EVIDENCE",
+          "is_correct": true,
+          "confidence": 0.1813,
+          "stop_reason": "EVALUATION_COMPLETE"
+        },
+        {
+          "claim_id": "HOLD2-009",
+          "expected": "SUPPORTED",
+          "predicted": "SUPPORTED",
+          "is_correct": true,
+          "confidence": 0.98,
+          "stop_reason": "SUFFICIENT_EVIDENCE"
+        },
+        {
+          "claim_id": "HOLD2-010",
+          "expected": "UNVERIFIABLE",
+          "predicted": "INSUFFICIENT_EVIDENCE",
+          "is_correct": false,
+          "confidence": 0.1813,
+          "stop_reason": "EVALUATION_COMPLETE"
+        },
+        {
+          "claim_id": "HOLD2-011",
+          "expected": "INSUFFICIENT_EVIDENCE",
+          "predicted": "INSUFFICIENT_EVIDENCE",
+          "is_correct": true,
+          "confidence": 0.1813,
+          "stop_reason": "EVALUATION_COMPLETE"
+        },
+        {
+          "claim_id": "HOLD2-012",
+          "expected": "SUPPORTED",
+          "predicted": "REFUTED",
+          "is_correct": false,
+          "confidence": 0.8495,
+          "stop_reason": "SUFFICIENT_EVIDENCE"
+        }
+      ]
+    }
+  },
+  "live_e2e_canaries": [
+    {
+      "kind": "NASA_EUROPA_CLIPPER",
+      "claim": "NASA launched the Europa Clipper spacecraft in October 2024.",
+      "verdict": "PARTIALLY_SUPPORTED",
+      "confidence": 0.3118,
+      "evidence_sufficiency": 1.0,
+      "stop_reason": "SUFFICIENT_EVIDENCE",
+      "latency_ms": 13289.26,
+      "docs_fetched": 11,
+      "queries_used": 3,
+      "passage_tokens_used": 16421,
+      "llm_tokens_used": 3144,
+      "citations": 4
+    },
+    {
+      "kind": "SVO_FALSEHOOD",
+      "claim": "rahul gandhi killed narendra modi",
+      "verdict": "INSUFFICIENT_EVIDENCE",
+      "confidence": 0.1813,
+      "evidence_sufficiency": 0.0,
+      "stop_reason": "EVALUATION_COMPLETE",
+      "latency_ms": 9247.51,
+      "docs_fetched": 10,
+      "queries_used": 2,
+      "passage_tokens_used": 5031,
+      "llm_tokens_used": 2920,
+      "citations": 5
+    },
+    {
+      "kind": "UNVERIFIABLE_OPINION",
+      "claim": "Chocolate ice cream is better than vanilla ice cream.",
+      "verdict": "UNVERIFIABLE",
+      "confidence": 0.8974,
+      "evidence_sufficiency": 0.0,
+      "stop_reason": "UNVERIFIABLE",
+      "latency_ms": 2.96,
+      "docs_fetched": 0,
+      "queries_used": 0,
+      "passage_tokens_used": 0,
+      "llm_tokens_used": 0,
+      "citations": 0
+    },
+    {
+      "kind": "SCIENTIFIC_SPEED_OF_LIGHT",
+      "claim": "The speed of light in vacuum is 299,792,458 meters per second.",
+      "verdict": "SUPPORTED",
+      "confidence": 0.8738,
+      "evidence_sufficiency": 1.0,
+      "stop_reason": "SUFFICIENT_EVIDENCE",
+      "latency_ms": 13648.04,
+      "docs_fetched": 10,
+      "queries_used": 2,
+      "passage_tokens_used": 21348,
+      "llm_tokens_used": 3133,
+      "citations": 5
+    },
+    {
+      "kind": "HISTORICAL_PENICILLIN",
+      "claim": "Alexander Fleming discovered penicillin in 1928.",
+      "verdict": "SUPPORTED",
+      "confidence": 0.8734,
+      "evidence_sufficiency": 1.0,
+      "stop_reason": "SUFFICIENT_EVIDENCE",
+      "latency_ms": 17388.55,
+      "docs_fetched": 7,
+      "queries_used": 2,
+      "passage_tokens_used": 11228,
+      "llm_tokens_used": 3007,
+      "citations": 5
+    },
+    {
+      "kind": "MEDICAL_FALSEHOOD",
+      "claim": "Antibiotics kill influenza viruses directly.",
+      "verdict": "REFUTED",
+      "confidence": 0.8715,
+      "evidence_sufficiency": 1.0,
+      "stop_reason": "SUFFICIENT_EVIDENCE",
+      "latency_ms": 13272.49,
+      "docs_fetched": 8,
+      "queries_used": 2,
+      "passage_tokens_used": 38814,
+      "llm_tokens_used": 2870,
+      "citations": 5
+    },
+    {
+      "kind": "ASTRONOMY_JWST",
+      "claim": "The James Webb Space Telescope operates around Sun-Earth Lagrange Point 2.",
+      "verdict": "SUPPORTED",
+      "confidence": 0.9688,
+      "evidence_sufficiency": 1.0,
+      "stop_reason": "SUFFICIENT_EVIDENCE",
+      "latency_ms": 16991.26,
+      "docs_fetched": 14,
+      "queries_used": 3,
+      "passage_tokens_used": 10607,
+      "llm_tokens_used": 3051,
+      "citations": 4
+    },
+    {
+      "kind": "MYTH_BRAIN_10_PCT",
+      "claim": "Humans use only 10 percent of their brain.",
+      "verdict": "REFUTED",
+      "confidence": 0.8738,
+      "evidence_sufficiency": 1.0,
+      "stop_reason": "SUFFICIENT_EVIDENCE",
+      "latency_ms": 18243.29,
+      "docs_fetched": 9,
+      "queries_used": 2,
+      "passage_tokens_used": 14271,
+      "llm_tokens_used": 3107,
+      "citations": 5
+    }
+  ],
+  "live_latency_ms": {
+    "p50": 13468.65,
+    "p95": 17944.13,
+    "p99": 18183.46
+  },
+  "ledger": {
+    "max_authorized_usd": 2.0,
+    "remaining_authorized_usd": 1.562287,
+    "total_attempts": 335,
+    "succeeded_attempts": 335,
+    "failed_attempts": 0,
+    "open_reservations": 0,
+    "prompt_tokens": 277811,
+    "output_tokens": 116149,
+    "total_tokens": 393960,
+    "estimated_reserved_usd_sum": 0.648459,
+    "metered_estimated_consumption_usd": 0.437713,
+    "actual_billed_usd": null,
+    "billing_note": "metered_estimated_consumption_usd derives from API token counts and configured per-call rates; actual_billed_usd requires provider invoice export.",
+    "by_provider": {
+      "gemini_llm": {
+        "attempts": 319,
+        "succeeded": 319,
+        "failed": 0,
+        "prompt_tokens": 277811,
+        "output_tokens": 116149,
+        "estimated_usd": 0.373713
+      },
+      "tavily": {
+        "attempts": 16,
+        "succeeded": 16,
+        "failed": 0,
+        "prompt_tokens": 0,
+        "output_tokens": 0,
+        "estimated_usd": 0.064
+      }
+    }
+  }
+}

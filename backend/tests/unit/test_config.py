@@ -33,6 +33,7 @@ def test_settings_resolves_repo_and_backend_env_files(
 
     root_env = tmp_path / ".env"
     root_env.write_text("TAVILY_API_KEY=tvly-from-root-env\n", encoding="utf-8")
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
     monkeypatch.setitem(Settings.model_config, "env_file", root_env)
     loaded = Settings()
     assert loaded.tavily_api_key.get_secret_value() == "tvly-from-root-env"

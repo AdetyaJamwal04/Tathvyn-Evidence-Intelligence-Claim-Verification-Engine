@@ -8,6 +8,7 @@ import httpx
 from tathvyn.common.config import get_settings
 from tathvyn.common.exceptions import ProviderError, ProviderRateLimitError
 from tathvyn.common.logging import get_logger
+from tathvyn.evidence.provenance import LOW_AUTHORITY_DOMAINS
 from tathvyn.retrieval.interfaces import SearchProvider, SearchResponse, SearchResultItem
 from tathvyn.retrieval.providers._http import LoopBoundAsyncClient
 
@@ -58,6 +59,8 @@ class TavilySearchProvider(SearchProvider):
         }
         if domain_filter:
             payload["include_domains"] = domain_filter
+        else:
+            payload["exclude_domains"] = sorted(LOW_AUTHORITY_DOMAINS)
 
         client = await self._http.get()
         try:

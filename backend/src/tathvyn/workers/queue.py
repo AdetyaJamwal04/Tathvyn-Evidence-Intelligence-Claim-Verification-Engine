@@ -21,6 +21,7 @@ from tathvyn.api.schemas import (
 )
 from tathvyn.common.config import get_settings
 from tathvyn.common.enums import ResearchDepth
+from tathvyn.common.exceptions import AdmissionCapacityError
 from tathvyn.common.logging import get_logger
 from tathvyn.storage.redis_client import get_redis_client
 
@@ -99,7 +100,19 @@ class JobQueueManager:
 
         if not persisted_to_redis:
             if len(self._in_memory_jobs) >= MAX_IN_MEMORY_JOBS:
-                self._in_memory_jobs.popitem(last=False)
+                evict_key = next(
+                    (
+                        jid
+                        for jid, jdata in self._in_memory_jobs.items()
+                        if jdata.get("status") in {"COMPLETED", "FAILED", "CANCELLED"}
+                    ),
+                    None,
+                )
+                if evict_key is None:
+                    raise AdmissionCapacityError(
+                        "In-memory active job queue capacity reached; try again once running jobs complete."
+                    )
+                self._in_memory_jobs.pop(evict_key, None)
             self._in_memory_jobs[job_id] = job_dict
             await self._in_memory_queue.put(job_id)
 

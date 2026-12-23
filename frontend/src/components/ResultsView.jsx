@@ -12,6 +12,9 @@ export default function ResultsView({ result, onEditQuery }) {
     public_label,
     confidence,
     evidence_sufficiency,
+    sufficiency_applicable,
+    abstention_confidence,
+    stop_reason,
     summary_text,
     citations,
     framing_concerns,
@@ -53,6 +56,44 @@ export default function ResultsView({ result, onEditQuery }) {
         return { bg: 'rgba(156,163,175,0.10)', color: 'var(--text-muted)', label: 'Consulted · No Evidence' };
       default:
         return { bg: 'rgba(156,163,175,0.10)', color: 'var(--text-muted)', label: cls };
+    }
+  };
+
+  const abstentionNotice =
+    stop_reason === 'ADJUDICATION_UNAVAILABLE'
+      ? 'Abstained: required contextual evidence adjudication service was unavailable.'
+      : stop_reason === 'OPERATIONAL_FAILURE'
+        ? 'Abstained: an upstream retrieval or assessment error prevented full verification.'
+        : stop_reason === 'BUDGET_EXHAUSTED'
+          ? 'Abstained: verification search or token budget limit prevented completing mandatory checks.'
+          : null;
+
+  const getStanceBadge = (cite) => {
+    const status = (cite.assessment_status || '').toUpperCase();
+    const rel = (cite.relationship || '').toUpperCase();
+    if (status === 'SUBSTANTIATED_CONTRADICTION' || rel.includes('CONTRADICT')) {
+      return { label: 'Refutes', color: 'var(--verdict-refuted)' };
+    }
+    if (status === 'SUBSTANTIATED_SUPPORT' || rel.includes('SUPPORT')) {
+      return { label: 'Supports', color: 'var(--verdict-supported)' };
+    }
+    if (status === 'CONSULTED_NO_MATCH' || cite.authority_class === 'CONSULTED') {
+      return { label: 'Consulted', color: 'var(--text-muted)' };
+    }
+    return { label: 'Context', color: 'var(--verdict-context)' };
+  };
+
+  const getOriginLabel = (origin) => {
+    switch ((origin || '').toUpperCase()) {
+      case 'FULL_TEXT_EXTRACT':
+        return 'Full Extract';
+      case 'SEARCH_SNIPPET':
+      case 'TITLE_GROUNDED_SNIPPET':
+        return 'Search Snippet';
+      case 'GROUNDING_SEGMENT':
+        return 'Grounding';
+      default:
+        return 'Unknown Origin';
     }
   };
 
@@ -161,19 +202,33 @@ export default function ResultsView({ result, onEditQuery }) {
           </div>
           <div className="metric-block">
             <div className="metric-label">
-              <span>Evidence Sufficiency</span>
-              <span className="metric-value" style={{ color: getBarColor(sufficiencyPct) }}>
-                {sufficiencyPct}%
+              <span>
+                {sufficiency_applicable === false ? 'Abstention Certainty' : 'Evidence Sufficiency'}
+              </span>
+              <span className="metric-value" style={{ color: getBarColor(sufficiency_applicable === false && abstention_confidence != null ? Math.round(abstention_confidence * 100) : sufficiencyPct) }}>
+                {sufficiency_applicable === false && abstention_confidence != null
+                  ? `${Math.round(abstention_confidence * 100)}% (N/A)`
+                  : `${sufficiencyPct}%`}
               </span>
             </div>
             <div className="metric-bar-track">
               <div
                 className="metric-bar-fill"
-                style={{ width: `${sufficiencyPct}%`, background: getBarColor(sufficiencyPct) }}
+                style={{
+                  width: `${sufficiency_applicable === false && abstention_confidence != null ? Math.round(abstention_confidence * 100) : sufficiencyPct}%`,
+                  background: getBarColor(sufficiency_applicable === false && abstention_confidence != null ? Math.round(abstention_confidence * 100) : sufficiencyPct),
+                }}
               />
             </div>
           </div>
         </div>
+
+        {/* Operational/Quota Abstention Notice */}
+        {abstentionNotice && (
+          <div className="framing-concerns" role="status">
+            <span className="framing-chip">ℹ {abstentionNotice}</span>
+          </div>
+        )}
 
         {/* Framing concerns */}
         {framingList.length > 0 && (
@@ -230,6 +285,8 @@ export default function ResultsView({ result, onEditQuery }) {
           <div className="sources-grid" id="sources-grid">
             {citations.map((cite, idx) => {
               const auth = getAuthorityStyle(cite.authority_class);
+              const stance = getStanceBadge(cite);
+              const originLabel = getOriginLabel(cite.evidence_origin);
               const safeUrl = sanitizeCitationUrl(cite.url);
               return (
                 <a
@@ -248,11 +305,19 @@ export default function ResultsView({ result, onEditQuery }) {
                         <polyline points="7 7 17 7 17 17" />
                       </svg>
                     </div>
-                    <div
-                      className="source-authority-badge"
-                      style={{ background: auth.bg, color: auth.color }}
-                    >
-                      {auth.label}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.35rem' }}>
+                      <span
+                        className="source-authority-badge"
+                        style={{ background: auth.bg, color: auth.color }}
+                      >
+                        {auth.label}
+                      </span>
+                      <span
+                        className="source-authority-badge"
+                        style={{ background: 'rgba(148,163,184,0.12)', color: stance.color }}
+                      >
+                        {stance.label} · {originLabel}
+                      </span>
                     </div>
                     <div className="source-snippet">
                       "{clipSnippet(cite.supporting_passage || cite.source_name)}"

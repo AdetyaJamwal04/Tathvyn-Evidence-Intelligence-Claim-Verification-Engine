@@ -11,18 +11,27 @@ from tathvyn.retrieval.providers.mock import MockDocumentFetcher, MockSearchProv
 
 
 @pytest.mark.asyncio
-async def test_sync_check_claim_fast_mode() -> None:
+async def test_sync_check_claim_fast_mode(unit_adjudicator: object) -> None:
     """Verify POST /api/v1/check returns valid verification response."""
     app = create_app()
 
     # Inject deterministic mock engine into app state
     search_mock = MockSearchProvider()
     fetch_mock = MockDocumentFetcher(
-        default_template="The speed of light in vacuum is exactly 299,792,458 meters per second."
+        custom_content_by_url={
+            "https://example.org/article/1": (
+                "CODATA archive: the speed of light in vacuum is 299,792,458 meters per second."
+            ),
+            "https://example.net/article/2": (
+                "Bureau of standards states light travels in vacuum at 299,792,458 meters per second."
+            ),
+        },
+        default_template="The speed of light in vacuum is exactly 299,792,458 meters per second.",
     )
     ev_engine = EvidenceAssessmentEngine(
         reranker=MockRerankerModel(),
         nli_model=MockNLIModel(),
+        adjudicator=unit_adjudicator,  # type: ignore[arg-type]
     )
     app.state.research_engine = AdaptiveResearchEngine(
         search_provider=search_mock,
@@ -60,7 +69,10 @@ async def test_sync_check_unverifiable_opinion() -> None:
         data = response.json()
         assert data["verdict"] == "UNVERIFIABLE"
         assert data["public_label"] == "UNVERIFIABLE"
-        assert data["confidence"] == 1.0
+        assert data["evidence_sufficiency"] == 0.0
+        assert data["sufficiency_applicable"] is False
+        assert data["abstention_confidence"] is not None
+        assert 0.50 <= data["confidence"] <= 0.92
 
 
 @pytest.mark.asyncio

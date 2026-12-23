@@ -87,7 +87,7 @@ async def test_embedding_caching() -> None:
 
 @pytest.mark.asyncio
 async def test_verdict_cache_keys_by_depth_and_normalized_claim() -> None:
-    """Verify verdict cache keys include depth and whitespace-normalized claim text."""
+    """Verify verdict cache preserves semantic case, separates depth/as_of/policy versions, and collapses whitespace."""
     cache = CacheManager(use_redis=False)
     await cache.set_cached_verdict(
         "  Eiffel Tower   built in 1889 ",
@@ -95,10 +95,40 @@ async def test_verdict_cache_keys_by_depth_and_normalized_claim() -> None:
         depth="FAST",
     )
 
-    fast_hit = await cache.get_cached_verdict("eiffel tower built in 1889", depth="FAST")
-    deep_miss = await cache.get_cached_verdict("eiffel tower built in 1889", depth="DEEP")
+    fast_hit = await cache.get_cached_verdict("Eiffel Tower built in 1889", depth="FAST")
+    case_miss = await cache.get_cached_verdict("eiffel tower built in 1889", depth="FAST")
+    deep_miss = await cache.get_cached_verdict("Eiffel Tower built in 1889", depth="DEEP")
+    as_of_miss = await cache.get_cached_verdict(
+        "Eiffel Tower built in 1889", depth="FAST", as_of="2024-01-01"
+    )
+    policy_miss = await cache.get_cached_verdict(
+        "Eiffel Tower built in 1889", depth="FAST", policy_version="v-other"
+    )
     assert fast_hit is not None and fast_hit["tag"] == "fast"
+    assert case_miss is None
     assert deep_miss is None
+    assert as_of_miss is None
+    assert policy_miss is None
+
+
+@pytest.mark.asyncio
+async def test_transient_failure_verdicts_not_cached() -> None:
+    """Verify verdicts failing due to quota/operational errors never pollute the 24h verdict cache."""
+    cache = CacheManager(use_redis=False)
+    for stop_reason in (
+        "OPERATIONAL_FAILURE",
+        "ADJUDICATION_UNAVAILABLE",
+        "BUDGET_EXHAUSTED",
+        "TIMEOUT",
+        "SYSTEM_LIMIT",
+    ):
+        claim = f"Claim failing with {stop_reason}"
+        await cache.set_cached_verdict(
+            claim,
+            {"verdict": "INSUFFICIENT_EVIDENCE", "stop_reason": stop_reason},
+            depth="STANDARD",
+        )
+        assert await cache.get_cached_verdict(claim, depth="STANDARD") is None
 
 
 @pytest.mark.asyncio

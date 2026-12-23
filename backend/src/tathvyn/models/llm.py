@@ -13,7 +13,7 @@ from typing import Any, TypeVar
 from pydantic import BaseModel
 
 from tathvyn.common.config import Settings, get_settings
-from tathvyn.common.exceptions import ProviderError
+from tathvyn.common.exceptions import ProviderError, ProviderRateLimitError
 from tathvyn.common.logging import get_logger
 
 logger = get_logger("llm_client")
@@ -52,11 +52,28 @@ class GeminiLLMClient(BaseLLMClient):
     def __init__(
         self,
         api_key: str,
-        model_name: str = "gemini-2.5-flash",
+        model_name: str = "gemini-3.5-flash-lite",
     ) -> None:
         self.api_key = api_key
         self.model_name = model_name
         self._client: Any = None
+        self.last_usage: tuple[int, int] | None = None
+
+    @staticmethod
+    def _extract_usage(response: Any) -> tuple[int, int] | None:
+        meta = getattr(response, "usage_metadata", None)
+        if meta is None:
+            return None
+        inp = int(getattr(meta, "prompt_token_count", 0) or 0)
+        out = int(getattr(meta, "candidates_token_count", 0) or 0)
+        if inp == 0 and out == 0:
+            return None
+        return (inp, out)
+
+    @staticmethod
+    def _is_rate_limit_error(err: Exception) -> bool:
+        msg = str(err).lower()
+        return any(tok in msg for tok in ("429", "resource_exhausted", "rate limit", "too many requests"))
 
     def _get_client(self) -> Any:
         if self._client is None:
@@ -88,9 +105,12 @@ class GeminiLLMClient(BaseLLMClient):
                 contents=prompt,
                 config=config,
             )
+            self.last_usage = self._extract_usage(response)
             return str(response.text or "").strip()
         except Exception as e:
             logger.error("gemini_text_generation_failed", error=str(e), model=self.model_name)
+            if self._is_rate_limit_error(e):
+                raise ProviderRateLimitError("gemini") from e
             raise ProviderError("gemini", f"Gemini generation error: {e}") from e
 
     async def generate_structured(
@@ -115,6 +135,7 @@ class GeminiLLMClient(BaseLLMClient):
                 contents=prompt,
                 config=config,
             )
+            self.last_usage = self._extract_usage(response)
             raw_json = response.text or "{}"
             parsed_data = json.loads(raw_json)
             return response_schema.model_validate(parsed_data)
@@ -124,6 +145,8 @@ class GeminiLLMClient(BaseLLMClient):
                 error=str(e),
                 schema=response_schema.__name__,
             )
+            if self._is_rate_limit_error(e):
+                raise ProviderRateLimitError("gemini") from e
             raise ProviderError("gemini", f"Gemini structured output error: {e}") from e
 
 
@@ -181,11 +204,12 @@ def get_llm_client(settings: Settings | None = None) -> BaseLLMClient:
             status_code=501,
         )
 
-    gemini_key = cfg.gemini_api_key.get_secret_value()
+    raw_key = cfg.gemini_api_key.get_secret_value()
+    gemini_key = raw_key.strip().strip("'\"").strip() if raw_key else ""
     if provider == "gemini" and gemini_key:
         return GeminiLLMClient(
             api_key=gemini_key,
-            model_name=cfg.llm_model_name if "gemini" in cfg.llm_model_name else "gemini-2.5-flash",
+            model_name=cfg.llm_model_name if "gemini" in cfg.llm_model_name else "gemini-3.5-flash-lite",
         )
 
     if cfg.environment == "production":

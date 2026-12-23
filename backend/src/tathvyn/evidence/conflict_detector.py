@@ -72,11 +72,12 @@ class ConflictDetector:
                     )
                 )
 
-        # 2. Temporal Validity Discrepancies
+        # 2. Temporal Validity Discrepancies (only across stance-bearing items, never off-topic NEUTRAL passages)
+        stance_bearing = supporting + contradicting
         invalid_temporal = [
-            e for e in evidence_items if e.temporal_validity_status == "TEMPORAL_DISCREPANCY"
+            e for e in stance_bearing if e.temporal_validity_status == "TEMPORAL_DISCREPANCY"
         ]
-        valid_temporal = [e for e in evidence_items if e.temporal_validity_status == "VALID"]
+        valid_temporal = [e for e in stance_bearing if e.temporal_validity_status == "VALID"]
         for inv_ev in invalid_temporal:
             for val_ev in valid_temporal:
                 conflicts.append(

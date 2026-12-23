@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     host: str = "0.0.0.0"
     port: int = 8000
-    app_version: str = "0.1.0"
+    app_version: str = "1.0.0"
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])
 
     # Database (PostgreSQL 16 with pgvector)
@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr = Field(default=SecretStr(""), alias="ANTHROPIC_API_KEY")
     openai_api_key: SecretStr = Field(default=SecretStr(""), alias="OPENAI_API_KEY")
     llm_provider: str = Field(default="gemini", description="'gemini', 'openai', 'anthropic', or 'mock'")
-    llm_model_name: str = Field(default="gemini-2.5-flash", description="Model name for reasoning/synthesis")
+    llm_model_name: str = Field(default="gemini-3.5-flash-lite", description="Model name for reasoning/synthesis")
 
     # API Security, Mock Policy & Worker Execution Mode
     api_key: SecretStr = Field(default=SecretStr(""), alias="TATHVYN_API_KEY")
@@ -78,12 +78,22 @@ class Settings(BaseSettings):
     reranker_model_name: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     nli_model_name: str = "cross-encoder/nli-distilroberta-base"
 
+    # Hybrid Inference & Retrieval Feature Flags
+    enable_gemini_adjudication: bool = True
+    enable_dense_fusion: bool = True
+
+    # Conservative External API Cost Rates (USD) for Pre-Call Budget Reservations
+    gemini_input_usd_per_1m: float = 0.30
+    gemini_output_usd_per_1m: float = 2.50
+    tavily_usd_per_search: float = 0.004
+
     # Verification Budget & Latency Default Caps
     default_max_search_queries: int = 12
     default_max_cost_usd: float = 0.05
     max_search_queries_per_claim: int = 12
     max_document_fetch_timeout_seconds: float = 8.0
     max_claim_verification_timeout_seconds: float = 25.0
+    max_concurrent_verifications: int = 8
 
 
 @lru_cache(maxsize=1)

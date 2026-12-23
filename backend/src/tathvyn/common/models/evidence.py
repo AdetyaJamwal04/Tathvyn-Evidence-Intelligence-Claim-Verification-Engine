@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field
 
-from tathvyn.common.enums import EvidenceRelationship
+from tathvyn.common.enums import EvidenceRelationship, PassageOrigin
 
 
 class Evidence(BaseModel):
@@ -14,6 +14,7 @@ class Evidence(BaseModel):
     evidence_id: UUID = Field(default_factory=uuid4)
     atomic_claim_id: UUID
     passage_id: UUID
+    passage_origin: PassageOrigin = PassageOrigin.UNKNOWN
     provenance_group_id: UUID | None = None
     relationship: EvidenceRelationship
     relevance_score: float = Field(default=0.0, ge=0.0, le=1.0)
@@ -22,6 +23,9 @@ class Evidence(BaseModel):
     source_quality_score: float = Field(default=0.5, ge=0.0, le=1.0)
     independence_score: float = Field(default=1.0, ge=0.0, le=1.0)
     temporal_validity_status: str = "VALID"
+    numerical_validation_status: str = "UNCHECKED"
+    adjudicated: bool = False
+    cited_quote: str | None = None
     assessment_version: str = "1.0.0"
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
@@ -36,6 +40,8 @@ class EvidenceState(BaseModel):
     coverage_score: float = Field(default=0.0, ge=0.0, le=1.0)
     temporal_validity: bool = True
     unresolved_conflict: bool = False
+    adjudication_status: str = "SKIPPED_LOW_RISK"
+    adjudication_required_but_unavailable: bool = False
 
 
 class EvidenceSnapshot(BaseModel):

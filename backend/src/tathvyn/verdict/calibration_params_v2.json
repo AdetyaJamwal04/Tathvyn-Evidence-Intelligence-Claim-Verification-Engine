@@ -1,0 +1,11 @@
+{
+  "calibration_version": "v2-cal60-selective-hybrid",
+  "confidence_target": "SELECTED_VERDICT_CORRECTNESS",
+  "fitted_on": "tests/benchmarks/data/v2/cal.jsonl",
+  "n_calibration_samples": 60,
+  "temperature": 0.5,
+  "suff_floor": 0.5,
+  "suff_span": 0.5,
+  "abstention_cap": 0.35,
+  "unverifiable_prior": 0.85
+}

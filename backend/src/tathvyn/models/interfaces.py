@@ -1,6 +1,7 @@
 """Abstract Interfaces for Machine Learning Models and Inferencers."""
 
 from abc import ABC, abstractmethod
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -8,12 +9,16 @@ from tathvyn.common.enums import EvidenceRelationship
 
 
 class StanceScoreResult(BaseModel):
-    """Normalized NLI probability distribution and predicted stance."""
+    """Normalized NLI probability distribution and predicted directional stance."""
 
     relationship: EvidenceRelationship
     entailment_prob: float
     contradiction_prob: float
     neutral_prob: float
+    inference_mode: Literal["LOCAL_NEURAL", "HOSTED_ADJUDICATOR", "UNAVAILABLE"] = "LOCAL_NEURAL"
+    direction: Literal["PREMISE_TO_HYPOTHESIS"] = "PREMISE_TO_HYPOTHESIS"
+    truncated: bool = False
+    input_token_count: int | None = None
 
 
 class RerankedPassageItem(BaseModel):

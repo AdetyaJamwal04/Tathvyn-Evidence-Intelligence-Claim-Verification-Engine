@@ -9,8 +9,10 @@ from tathvyn.evaluation.runner import BenchmarkRunner
 
 
 @pytest.mark.asyncio
-async def test_benchmark_runner_execution(tmp_path: Path) -> None:
+async def test_benchmark_runner_execution(tmp_path: Path, unit_adjudicator: object) -> None:
     """Verify benchmark runner parses JSON, runs pipeline, and produces metrics."""
+    from tathvyn.evidence.engine import EvidenceAssessmentEngine
+
     test_data = {
         "benchmark_id": "test_suite_v1",
         "claims": [
@@ -35,6 +37,9 @@ async def test_benchmark_runner_execution(tmp_path: Path) -> None:
         json.dump(test_data, f)
 
     runner = BenchmarkRunner()
+    runner._shared_evidence_engine = EvidenceAssessmentEngine(
+        adjudicator=unit_adjudicator  # type: ignore[arg-type]
+    )
     metrics, claim_results = await runner.run_benchmark(bench_file)
 
     assert metrics.total_samples == 2

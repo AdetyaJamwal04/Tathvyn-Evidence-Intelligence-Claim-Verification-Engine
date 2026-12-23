@@ -80,10 +80,26 @@ def main() -> None:
             from scripts.verify_claim import verify_single_claim
             asyncio.run(verify_single_claim(claim_text=claim_text, depth=depth, use_mock=args.mock))
         except ImportError:
+            from uuid import uuid4
+
+            from tathvyn.application.service import get_verification_service
+            from tathvyn.orchestration.degradation import get_degradation_controller
             from tathvyn.orchestration.engine import AdaptiveResearchEngine
-            engine = AdaptiveResearchEngine()
-            decision, _ = asyncio.run(engine.verify(claim_text=claim_text, depth=depth))
-            print(f"Verdict: {decision.verdict.value} (Confidence: {decision.confidence:.2f})")
+            from tathvyn.storage.cache import get_cache_manager
+            from tathvyn.workers.queue import JobQueueManager
+
+            resp = asyncio.run(
+                get_verification_service().execute_sync(
+                    claim=claim_text,
+                    depth=depth,
+                    request_id=uuid4(),
+                    engine=AdaptiveResearchEngine(),
+                    cache=get_cache_manager(),
+                    queue_manager=JobQueueManager(),
+                    degradation=get_degradation_controller(),
+                )
+            )
+            print(f"Verdict: {resp.verdict.value} (Confidence: {resp.confidence:.2f})")
 
     elif args.command == "benchmark":
         try:

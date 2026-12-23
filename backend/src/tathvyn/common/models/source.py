@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field
 
-from tathvyn.common.enums import AuthorityClass, SourceType
+from tathvyn.common.enums import AuthorityClass, PassageOrigin, SourceType
 
 
 class Source(BaseModel):
@@ -50,5 +50,7 @@ class Passage(BaseModel):
     char_end: int
     token_count: int
     content_hash: str = Field(..., description="SHA256 of passage text")
+    origin: PassageOrigin = PassageOrigin.UNKNOWN
+    context_prefix: str = ""
     embedding: list[float] | None = None  # 384-dimensional dense vector
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

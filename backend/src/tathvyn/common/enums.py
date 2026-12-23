@@ -77,6 +77,26 @@ class EvidenceLifecycle(StrEnum):
     USED_IN_VERDICT = "USED_IN_VERDICT"
 
 
+class PassageOrigin(StrEnum):
+    """Origin classification separating verified page extracts from search snippets."""
+
+    UNKNOWN = "UNKNOWN"
+    FULL_TEXT_EXTRACT = "FULL_TEXT_EXTRACT"
+    TITLE_GROUNDED_SNIPPET = "TITLE_GROUNDED_SNIPPET"
+    SEARCH_SNIPPET = "SEARCH_SNIPPET"
+    GROUNDING_SEGMENT = "GROUNDING_SEGMENT"
+
+
+class CitationAssessmentStatus(StrEnum):
+    """Epistemic role of a citation separate from its source passage origin."""
+
+    SUBSTANTIATED_SUPPORT = "SUBSTANTIATED_SUPPORT"
+    SUBSTANTIATED_CONTRADICTION = "SUBSTANTIATED_CONTRADICTION"
+    QUALIFIED_CONTEXT = "QUALIFIED_CONTEXT"
+    CONSULTED_NO_MATCH = "CONSULTED_NO_MATCH"
+    UNVERIFIED = "UNVERIFIED"
+
+
 class EvidenceRejectionReason(StrEnum):
     """Explicit reason for discarding candidate passage evidence."""
 
@@ -144,6 +164,15 @@ class Materiality(StrEnum):
     CONTEXTUAL = "CONTEXTUAL"
 
 
+class LogicalOperator(StrEnum):
+    """Top-level logical composition operator across decomposed atomic propositions."""
+
+    SINGLE = "SINGLE"
+    CONJUNCTION = "CONJUNCTION"
+    DISJUNCTION = "DISJUNCTION"
+    CAUSAL_LINK = "CAUSAL_LINK"
+
+
 # ==============================================================================
 # Source Enums
 # ==============================================================================
@@ -201,6 +230,8 @@ class BudgetUnit(StrEnum):
 
     SEARCH_QUERIES = "SEARCH_QUERIES"
     TOKENS = "TOKENS"
+    PASSAGE_TOKENS = "PASSAGE_TOKENS"
+    LOCAL_TOKENS = "LOCAL_TOKENS"
     SECONDS = "SECONDS"
     USD = "USD"
 
@@ -211,6 +242,25 @@ class ResearchLoopDecision(StrEnum):
     TERMINATE = "TERMINATE"
     REFINE_SEARCH = "REFINE_SEARCH"
     RESOLVE_CONFLICT = "RESOLVE_CONFLICT"
+    SEARCH_CONTRADICTION = "SEARCH_CONTRADICTION"
+    SEARCH_PRIMARY = "SEARCH_PRIMARY"
+
+
+class ObligationStatus(StrEnum):
+    """Completion state for a mandatory verification search obligation."""
+
+    PENDING = "PENDING"
+    SATISFIED = "SATISFIED"
+    FAILED = "FAILED"
+    BLOCKED_BY_BUDGET = "BLOCKED_BY_BUDGET"
+
+
+class AtomExecutionStatus(StrEnum):
+    """Execution outcome for an individual atomic proposition assessment."""
+
+    PENDING = "PENDING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
 
 
 class ResearchObjective(StrEnum):
@@ -256,6 +306,9 @@ class ResearchStopReason(StrEnum):
     TIMEOUT = "TIMEOUT"
     SYSTEM_LIMIT = "SYSTEM_LIMIT"
     NO_RELEVANT_SOURCES = "NO_RELEVANT_SOURCES"
+    EVALUATION_COMPLETE = "EVALUATION_COMPLETE"
+    OPERATIONAL_FAILURE = "OPERATIONAL_FAILURE"
+    ADJUDICATION_UNAVAILABLE = "ADJUDICATION_UNAVAILABLE"
 
 
 class ResearchStateStatus(StrEnum):

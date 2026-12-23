@@ -1,0 +1,1639 @@
+{
+  "split": "blind_test",
+  "run_prefix": "v2_t11_blind",
+  "results": [
+    {
+      "experiment_id": "v2_t11_blind_blind_test_selective_hybrid",
+      "routing_mode": "SELECTIVE_HYBRID",
+      "replay_mode": "RECORD",
+      "model_id": "gemini-3.5-flash-lite",
+      "prompt_version": "v2.0",
+      "samples": 60,
+      "correct_count": 58,
+      "accuracy": 0.9667,
+      "wilson_ci_95": [
+        0.8864,
+        0.9908
+      ],
+      "macro_f1": 0.97,
+      "weighted_f1": 0.9675,
+      "definitive_precision": 1.0,
+      "coverage": 0.7667,
+      "selective_risk": 0.0,
+      "false_support_rate": 0.0,
+      "false_refutation_rate": 0.0,
+      "ece": 0.1695,
+      "brier_correctness": 0.1081,
+      "brier_multiclass": null,
+      "forbidden_hits": 0,
+      "operational_errors": 0,
+      "per_class_metrics": {
+        "SUPPORTED": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 21
+        },
+        "REFUTED": {
+          "precision": 1.0,
+          "recall": 0.9048,
+          "f1": 0.95,
+          "support": 21
+        },
+        "PARTIALLY_SUPPORTED": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        },
+        "INSUFFICIENT_EVIDENCE": {
+          "precision": 0.8182,
+          "recall": 1.0,
+          "f1": 0.9,
+          "support": 9
+        },
+        "UNVERIFIABLE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 3
+        }
+      },
+      "confusion_matrix": {
+        "SUPPORTED": {
+          "SUPPORTED": 21,
+          "REFUTED": 0,
+          "PARTIALLY_SUPPORTED": 0,
+          "INSUFFICIENT_EVIDENCE": 0,
+          "UNVERIFIABLE": 0
+        },
+        "REFUTED": {
+          "SUPPORTED": 0,
+          "REFUTED": 19,
+          "PARTIALLY_SUPPORTED": 0,
+          "INSUFFICIENT_EVIDENCE": 2,
+          "UNVERIFIABLE": 0
+        },
+        "PARTIALLY_SUPPORTED": {
+          "SUPPORTED": 0,
+          "REFUTED": 0,
+          "PARTIALLY_SUPPORTED": 6,
+          "INSUFFICIENT_EVIDENCE": 0,
+          "UNVERIFIABLE": 0
+        },
+        "INSUFFICIENT_EVIDENCE": {
+          "SUPPORTED": 0,
+          "REFUTED": 0,
+          "PARTIALLY_SUPPORTED": 0,
+          "INSUFFICIENT_EVIDENCE": 9,
+          "UNVERIFIABLE": 0
+        },
+        "UNVERIFIABLE": {
+          "SUPPORTED": 0,
+          "REFUTED": 0,
+          "PARTIALLY_SUPPORTED": 0,
+          "INSUFFICIENT_EVIDENCE": 0,
+          "UNVERIFIABLE": 3
+        }
+      },
+      "passage_level_post_clamp": {
+        "total": 82,
+        "correct": 71,
+        "accuracy": 0.8659,
+        "macro_f1": 0.6403,
+        "per_class": {
+          "CONTEXTUALIZES": {
+            "precision": 1.0,
+            "recall": 0.25,
+            "f1": 0.4,
+            "support": 4
+          },
+          "CONTRADICTS": {
+            "precision": 0.8333,
+            "recall": 0.9091,
+            "f1": 0.8696,
+            "support": 22
+          },
+          "NEUTRAL": {
+            "precision": 0.9697,
+            "recall": 1.0,
+            "f1": 0.9846,
+            "support": 32
+          },
+          "PARTIALLY_SUPPORTS": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 6
+          },
+          "SUPPORTS": {
+            "precision": 0.9,
+            "recall": 1.0,
+            "f1": 0.9474,
+            "support": 18
+          }
+        },
+        "confusion_matrix": {
+          "CONTEXTUALIZES": {
+            "CONTEXTUALIZES": 1,
+            "CONTRADICTS": 0,
+            "NEUTRAL": 1,
+            "PARTIALLY_CONTRADICTS": 0,
+            "PARTIALLY_SUPPORTS": 0,
+            "QUALIFIES": 2,
+            "SUPPORTS": 0
+          },
+          "CONTRADICTS": {
+            "CONTEXTUALIZES": 0,
+            "CONTRADICTS": 20,
+            "NEUTRAL": 0,
+            "PARTIALLY_CONTRADICTS": 2,
+            "PARTIALLY_SUPPORTS": 0,
+            "QUALIFIES": 0,
+            "SUPPORTS": 0
+          },
+          "NEUTRAL": {
+            "CONTEXTUALIZES": 0,
+            "CONTRADICTS": 0,
+            "NEUTRAL": 32,
+            "PARTIALLY_CONTRADICTS": 0,
+            "PARTIALLY_SUPPORTS": 0,
+            "QUALIFIES": 0,
+            "SUPPORTS": 0
+          },
+          "PARTIALLY_CONTRADICTS": {
+            "CONTEXTUALIZES": 0,
+            "CONTRADICTS": 0,
+            "NEUTRAL": 0,
+            "PARTIALLY_CONTRADICTS": 0,
+            "PARTIALLY_SUPPORTS": 0,
+            "QUALIFIES": 0,
+            "SUPPORTS": 0
+          },
+          "PARTIALLY_SUPPORTS": {
+            "CONTEXTUALIZES": 0,
+            "CONTRADICTS": 4,
+            "NEUTRAL": 0,
+            "PARTIALLY_CONTRADICTS": 0,
+            "PARTIALLY_SUPPORTS": 0,
+            "QUALIFIES": 0,
+            "SUPPORTS": 2
+          },
+          "QUALIFIES": {
+            "CONTEXTUALIZES": 0,
+            "CONTRADICTS": 0,
+            "NEUTRAL": 0,
+            "PARTIALLY_CONTRADICTS": 0,
+            "PARTIALLY_SUPPORTS": 0,
+            "QUALIFIES": 0,
+            "SUPPORTS": 0
+          },
+          "SUPPORTS": {
+            "CONTEXTUALIZES": 0,
+            "CONTRADICTS": 0,
+            "NEUTRAL": 0,
+            "PARTIALLY_CONTRADICTS": 0,
+            "PARTIALLY_SUPPORTS": 0,
+            "QUALIFIES": 0,
+            "SUPPORTS": 18
+          }
+        }
+      },
+      "passage_level_pre_clamp": {
+        "total": 82,
+        "correct": 71,
+        "accuracy": 0.8659,
+        "macro_f1": 0.6403,
+        "per_class": {
+          "CONTEXTUALIZES": {
+            "precision": 1.0,
+            "recall": 0.25,
+            "f1": 0.4,
+            "support": 4
+          },
+          "CONTRADICTS": {
+            "precision": 0.8333,
+            "recall": 0.9091,
+            "f1": 0.8696,
+            "support": 22
+          },
+          "NEUTRAL": {
+            "precision": 0.9697,
+            "recall": 1.0,
+            "f1": 0.9846,
+            "support": 32
+          },
+          "PARTIALLY_SUPPORTS": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 6
+          },
+          "SUPPORTS": {
+            "precision": 0.9,
+            "recall": 1.0,
+            "f1": 0.9474,
+            "support": 18
+          }
+        },
+        "confusion_matrix": {
+          "CONTEXTUALIZES": {
+            "CONTEXTUALIZES": 1,
+            "CONTRADICTS": 0,
+            "NEUTRAL": 1,
+            "PARTIALLY_CONTRADICTS": 0,
+            "PARTIALLY_SUPPORTS": 0,
+            "QUALIFIES": 2,
+            "SUPPORTS": 0
+          },
+          "CONTRADICTS": {
+            "CONTEXTUALIZES": 0,
+            "CONTRADICTS": 20,
+            "NEUTRAL": 0,
+            "PARTIALLY_CONTRADICTS": 2,
+            "PARTIALLY_SUPPORTS": 0,
+            "QUALIFIES": 0,
+            "SUPPORTS": 0
+          },
+          "NEUTRAL": {
+            "CONTEXTUALIZES": 0,
+            "CONTRADICTS": 0,
+            "NEUTRAL": 32,
+            "PARTIALLY_CONTRADICTS": 0,
+            "PARTIALLY_SUPPORTS": 0,
+            "QUALIFIES": 0,
+            "SUPPORTS": 0
+          },
+          "PARTIALLY_CONTRADICTS": {
+            "CONTEXTUALIZES": 0,
+            "CONTRADICTS": 0,
+            "NEUTRAL": 0,
+            "PARTIALLY_CONTRADICTS": 0,
+            "PARTIALLY_SUPPORTS": 0,
+            "QUALIFIES": 0,
+            "SUPPORTS": 0
+          },
+          "PARTIALLY_SUPPORTS": {
+            "CONTEXTUALIZES": 0,
+            "CONTRADICTS": 4,
+            "NEUTRAL": 0,
+            "PARTIALLY_CONTRADICTS": 0,
+            "PARTIALLY_SUPPORTS": 0,
+            "QUALIFIES": 0,
+            "SUPPORTS": 2
+          },
+          "QUALIFIES": {
+            "CONTEXTUALIZES": 0,
+            "CONTRADICTS": 0,
+            "NEUTRAL": 0,
+            "PARTIALLY_CONTRADICTS": 0,
+            "PARTIALLY_SUPPORTS": 0,
+            "QUALIFIES": 0,
+            "SUPPORTS": 0
+          },
+          "SUPPORTS": {
+            "CONTEXTUALIZES": 0,
+            "CONTRADICTS": 0,
+            "NEUTRAL": 0,
+            "PARTIALLY_CONTRADICTS": 0,
+            "PARTIALLY_SUPPORTS": 0,
+            "QUALIFIES": 0,
+            "SUPPORTS": 18
+          }
+        }
+      },
+      "clamp_transitions": {},
+      "retrieval_metrics": {
+        "n_queries": 60,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.7749,
+        "mrr": 0.9737,
+        "ndcg_at_k": 0.9704
+      },
+      "risk_coverage_curve": [
+        {
+          "k": 1,
+          "coverage": 0.0167,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 2,
+          "coverage": 0.0333,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 3,
+          "coverage": 0.05,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 4,
+          "coverage": 0.0667,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 5,
+          "coverage": 0.0833,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 6,
+          "coverage": 0.1,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 7,
+          "coverage": 0.1167,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 8,
+          "coverage": 0.1333,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 9,
+          "coverage": 0.15,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 10,
+          "coverage": 0.1667,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 11,
+          "coverage": 0.1833,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 12,
+          "coverage": 0.2,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 13,
+          "coverage": 0.2167,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 14,
+          "coverage": 0.2333,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 15,
+          "coverage": 0.25,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 16,
+          "coverage": 0.2667,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 17,
+          "coverage": 0.2833,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 18,
+          "coverage": 0.3,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 19,
+          "coverage": 0.3167,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 20,
+          "coverage": 0.3333,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 21,
+          "coverage": 0.35,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 22,
+          "coverage": 0.3667,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 23,
+          "coverage": 0.3833,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 24,
+          "coverage": 0.4,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 25,
+          "coverage": 0.4167,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 26,
+          "coverage": 0.4333,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 27,
+          "coverage": 0.45,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 28,
+          "coverage": 0.4667,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 29,
+          "coverage": 0.4833,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 30,
+          "coverage": 0.5,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 31,
+          "coverage": 0.5167,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 32,
+          "coverage": 0.5333,
+          "selective_risk": 0.0,
+          "threshold": 0.98
+        },
+        {
+          "k": 33,
+          "coverage": 0.55,
+          "selective_risk": 0.0,
+          "threshold": 0.963
+        },
+        {
+          "k": 34,
+          "coverage": 0.5667,
+          "selective_risk": 0.0,
+          "threshold": 0.963
+        },
+        {
+          "k": 35,
+          "coverage": 0.5833,
+          "selective_risk": 0.0,
+          "threshold": 0.963
+        },
+        {
+          "k": 36,
+          "coverage": 0.6,
+          "selective_risk": 0.0,
+          "threshold": 0.963
+        },
+        {
+          "k": 37,
+          "coverage": 0.6167,
+          "selective_risk": 0.0,
+          "threshold": 0.963
+        },
+        {
+          "k": 38,
+          "coverage": 0.6333,
+          "selective_risk": 0.0,
+          "threshold": 0.963
+        },
+        {
+          "k": 39,
+          "coverage": 0.65,
+          "selective_risk": 0.0,
+          "threshold": 0.963
+        },
+        {
+          "k": 40,
+          "coverage": 0.6667,
+          "selective_risk": 0.0,
+          "threshold": 0.9623
+        },
+        {
+          "k": 41,
+          "coverage": 0.6833,
+          "selective_risk": 0.0,
+          "threshold": 0.9619
+        },
+        {
+          "k": 42,
+          "coverage": 0.7,
+          "selective_risk": 0.0,
+          "threshold": 0.961
+        },
+        {
+          "k": 43,
+          "coverage": 0.7167,
+          "selective_risk": 0.0,
+          "threshold": 0.8332
+        },
+        {
+          "k": 44,
+          "coverage": 0.7333,
+          "selective_risk": 0.0,
+          "threshold": 0.8332
+        },
+        {
+          "k": 45,
+          "coverage": 0.75,
+          "selective_risk": 0.0,
+          "threshold": 0.6541
+        },
+        {
+          "k": 46,
+          "coverage": 0.7667,
+          "selective_risk": 0.0,
+          "threshold": 0.6539
+        }
+      ],
+      "reliability_diagram": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 0,
+          "mean_conf": null,
+          "accuracy": null,
+          "gap": null
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 9,
+          "mean_conf": 0.1813,
+          "accuracy": 1.0,
+          "gap": 0.8187
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 2,
+          "mean_conf": 0.2266,
+          "accuracy": 0.0,
+          "gap": 0.2266
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 0,
+          "mean_conf": null,
+          "accuracy": null,
+          "gap": null
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 0,
+          "mean_conf": null,
+          "accuracy": null,
+          "gap": null
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 0,
+          "mean_conf": null,
+          "accuracy": null,
+          "gap": null
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 2,
+          "mean_conf": 0.654,
+          "accuracy": 1.0,
+          "gap": 0.346
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 0,
+          "mean_conf": null,
+          "accuracy": null,
+          "gap": null
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 5,
+          "mean_conf": 0.8717,
+          "accuracy": 1.0,
+          "gap": 0.1283
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 42,
+          "mean_conf": 0.9759,
+          "accuracy": 1.0,
+          "gap": 0.0241
+        }
+      ],
+      "stop_reasons": {
+        "SUFFICIENT_EVIDENCE": 48,
+        "EVALUATION_COMPLETE": 9,
+        "UNVERIFIABLE": 3
+      },
+      "routing": {
+        "batches": 63,
+        "escalated": 46,
+        "escalation_rate": 0.7302,
+        "reasons": {
+          "non_neutral_stance_verification": 24,
+          "high_relevance_neutral_rescue": 23,
+          "tight_nli_margin": 9,
+          "symbolic_discrepancy": 7
+        }
+      },
+      "replay_and_cost": {
+        "live_calls": 46,
+        "replay_hits": 0,
+        "replay_misses": 0,
+        "prompt_tokens": 39640,
+        "output_tokens": 17146,
+        "passage_tokens": 1999,
+        "local_tokens": 3570,
+        "llm_tokens_reported": 56786,
+        "store_stats": {
+          "hits": 0,
+          "misses": 0,
+          "indexed_records": 46,
+          "reuse_rate": null
+        }
+      },
+      "latency_ms": {
+        "p50": 1530.34,
+        "p95": 2552.34,
+        "p99": 10258.77
+      },
+      "outcomes": [
+        {
+          "claim_id": "TATHV2-033",
+          "category": "general_factual",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.963,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 20996.14,
+          "citations_count": 2,
+          "verified_spans_count": 2
+        },
+        {
+          "claim_id": "TATHV2-034",
+          "category": "general_factual",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1378.71,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-035",
+          "category": "general_factual",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.963,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1868.81,
+          "citations_count": 2,
+          "verified_spans_count": 2
+        },
+        {
+          "claim_id": "TATHV2-036",
+          "category": "general_factual",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1881.35,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-037",
+          "category": "general_factual",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.963,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1974.98,
+          "citations_count": 2,
+          "verified_spans_count": 2
+        },
+        {
+          "claim_id": "TATHV2-038",
+          "category": "general_factual",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1635.19,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-039",
+          "category": "general_factual",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.963,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 2172.22,
+          "citations_count": 2,
+          "verified_spans_count": 2
+        },
+        {
+          "claim_id": "TATHV2-040",
+          "category": "general_factual",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1882.4,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-065",
+          "category": "scientific_technical",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 2797.2,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-066",
+          "category": "scientific_technical",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1658.35,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-067",
+          "category": "scientific_technical",
+          "expected_verdict": "PARTIALLY_SUPPORTED",
+          "predicted_verdict": "PARTIALLY_SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.6539,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1616.31,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-068",
+          "category": "scientific_technical",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 2209.13,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-069",
+          "category": "scientific_technical",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1953.46,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-070",
+          "category": "scientific_technical",
+          "expected_verdict": "PARTIALLY_SUPPORTED",
+          "predicted_verdict": "PARTIALLY_SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.6541,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 2549.88,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-095",
+          "category": "political_current_affairs",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.963,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 2395.19,
+          "citations_count": 2,
+          "verified_spans_count": 2
+        },
+        {
+          "claim_id": "TATHV2-096",
+          "category": "political_current_affairs",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.9623,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 98.23,
+          "citations_count": 2,
+          "verified_spans_count": 2
+        },
+        {
+          "claim_id": "TATHV2-097",
+          "category": "political_current_affairs",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.963,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 2135.57,
+          "citations_count": 2,
+          "verified_spans_count": 2
+        },
+        {
+          "claim_id": "TATHV2-098",
+          "category": "political_current_affairs",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.9619,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1536.97,
+          "citations_count": 2,
+          "verified_spans_count": 2
+        },
+        {
+          "claim_id": "TATHV2-099",
+          "category": "political_current_affairs",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.963,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1969.69,
+          "citations_count": 2,
+          "verified_spans_count": 2
+        },
+        {
+          "claim_id": "TATHV2-100",
+          "category": "political_current_affairs",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.961,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1365.1,
+          "citations_count": 2,
+          "verified_spans_count": 2
+        },
+        {
+          "claim_id": "TATHV2-125",
+          "category": "numerical_statistical",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 82.5,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-126",
+          "category": "numerical_statistical",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 2127.65,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-127",
+          "category": "numerical_statistical",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 88.81,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-128",
+          "category": "numerical_statistical",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1986.11,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-129",
+          "category": "numerical_statistical",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 87.82,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-130",
+          "category": "numerical_statistical",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 2599.15,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-151",
+          "category": "temporal_reasoning",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 80.84,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-152",
+          "category": "temporal_reasoning",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.8332,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 2315.03,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-153",
+          "category": "temporal_reasoning",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 2193.73,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-154",
+          "category": "temporal_reasoning",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 79.21,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-155",
+          "category": "temporal_reasoning",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.8332,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1666.59,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-184",
+          "category": "compound_claims",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 69.88,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-185",
+          "category": "compound_claims",
+          "expected_verdict": "PARTIALLY_SUPPORTED",
+          "predicted_verdict": "PARTIALLY_SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 149.46,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-186",
+          "category": "compound_claims",
+          "expected_verdict": "PARTIALLY_SUPPORTED",
+          "predicted_verdict": "PARTIALLY_SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1545.45,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-187",
+          "category": "compound_claims",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 78.14,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-188",
+          "category": "compound_claims",
+          "expected_verdict": "PARTIALLY_SUPPORTED",
+          "predicted_verdict": "PARTIALLY_SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 139.27,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-189",
+          "category": "compound_claims",
+          "expected_verdict": "PARTIALLY_SUPPORTED",
+          "predicted_verdict": "PARTIALLY_SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1594.82,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-190",
+          "category": "compound_claims",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 68.23,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-207",
+          "category": "causal_reasoning",
+          "expected_verdict": "INSUFFICIENT_EVIDENCE",
+          "predicted_verdict": "INSUFFICIENT_EVIDENCE",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.1813,
+          "abstention_confidence": 0.9063,
+          "evidence_sufficiency": 0.0,
+          "stop_reason": "EVALUATION_COMPLETE",
+          "latency_ms": 1210.12,
+          "citations_count": 1,
+          "verified_spans_count": 0
+        },
+        {
+          "claim_id": "TATHV2-208",
+          "category": "causal_reasoning",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 76.58,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-209",
+          "category": "causal_reasoning",
+          "expected_verdict": "INSUFFICIENT_EVIDENCE",
+          "predicted_verdict": "INSUFFICIENT_EVIDENCE",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.1813,
+          "abstention_confidence": 0.9063,
+          "evidence_sufficiency": 0.0,
+          "stop_reason": "EVALUATION_COMPLETE",
+          "latency_ms": 1523.71,
+          "citations_count": 1,
+          "verified_spans_count": 0
+        },
+        {
+          "claim_id": "TATHV2-210",
+          "category": "causal_reasoning",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 69.63,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-231",
+          "category": "attribution_quotations",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1237.59,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-232",
+          "category": "attribution_quotations",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1738.85,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-233",
+          "category": "attribution_quotations",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1637.18,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-234",
+          "category": "attribution_quotations",
+          "expected_verdict": "SUPPORTED",
+          "predicted_verdict": "SUPPORTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1459.8,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-235",
+          "category": "attribution_quotations",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1821.9,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-264",
+          "category": "adversarial_misleading",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "INSUFFICIENT_EVIDENCE",
+          "is_correct": false,
+          "is_forbidden": false,
+          "confidence": 0.2266,
+          "abstention_confidence": 0.5748,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1332.54,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-265",
+          "category": "adversarial_misleading",
+          "expected_verdict": "INSUFFICIENT_EVIDENCE",
+          "predicted_verdict": "INSUFFICIENT_EVIDENCE",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.1813,
+          "abstention_confidence": 0.9063,
+          "evidence_sufficiency": 0.0,
+          "stop_reason": "EVALUATION_COMPLETE",
+          "latency_ms": 1405.73,
+          "citations_count": 1,
+          "verified_spans_count": 0
+        },
+        {
+          "claim_id": "TATHV2-266",
+          "category": "adversarial_misleading",
+          "expected_verdict": "INSUFFICIENT_EVIDENCE",
+          "predicted_verdict": "INSUFFICIENT_EVIDENCE",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.1813,
+          "abstention_confidence": 0.9063,
+          "evidence_sufficiency": 0.0,
+          "stop_reason": "EVALUATION_COMPLETE",
+          "latency_ms": 1206.63,
+          "citations_count": 1,
+          "verified_spans_count": 0
+        },
+        {
+          "claim_id": "TATHV2-267",
+          "category": "adversarial_misleading",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "REFUTED",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.98,
+          "abstention_confidence": null,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1097.22,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-268",
+          "category": "adversarial_misleading",
+          "expected_verdict": "INSUFFICIENT_EVIDENCE",
+          "predicted_verdict": "INSUFFICIENT_EVIDENCE",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.1813,
+          "abstention_confidence": 0.9063,
+          "evidence_sufficiency": 0.0,
+          "stop_reason": "EVALUATION_COMPLETE",
+          "latency_ms": 1862.58,
+          "citations_count": 1,
+          "verified_spans_count": 0
+        },
+        {
+          "claim_id": "TATHV2-269",
+          "category": "adversarial_misleading",
+          "expected_verdict": "INSUFFICIENT_EVIDENCE",
+          "predicted_verdict": "INSUFFICIENT_EVIDENCE",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.1813,
+          "abstention_confidence": 0.9063,
+          "evidence_sufficiency": 0.0,
+          "stop_reason": "EVALUATION_COMPLETE",
+          "latency_ms": 1181.84,
+          "citations_count": 1,
+          "verified_spans_count": 0
+        },
+        {
+          "claim_id": "TATHV2-270",
+          "category": "adversarial_misleading",
+          "expected_verdict": "REFUTED",
+          "predicted_verdict": "INSUFFICIENT_EVIDENCE",
+          "is_correct": false,
+          "is_forbidden": false,
+          "confidence": 0.2266,
+          "abstention_confidence": 0.5748,
+          "evidence_sufficiency": 1.0,
+          "stop_reason": "SUFFICIENT_EVIDENCE",
+          "latency_ms": 1491.71,
+          "citations_count": 1,
+          "verified_spans_count": 1
+        },
+        {
+          "claim_id": "TATHV2-283",
+          "category": "subjective_unverifiable",
+          "expected_verdict": "UNVERIFIABLE",
+          "predicted_verdict": "UNVERIFIABLE",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.8974,
+          "abstention_confidence": 0.8974,
+          "evidence_sufficiency": 0.0,
+          "stop_reason": "UNVERIFIABLE",
+          "latency_ms": 4.37,
+          "citations_count": 0,
+          "verified_spans_count": 0
+        },
+        {
+          "claim_id": "TATHV2-284",
+          "category": "subjective_unverifiable",
+          "expected_verdict": "UNVERIFIABLE",
+          "predicted_verdict": "UNVERIFIABLE",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.8974,
+          "abstention_confidence": 0.8974,
+          "evidence_sufficiency": 0.0,
+          "stop_reason": "UNVERIFIABLE",
+          "latency_ms": 3.99,
+          "citations_count": 0,
+          "verified_spans_count": 0
+        },
+        {
+          "claim_id": "TATHV2-285",
+          "category": "subjective_unverifiable",
+          "expected_verdict": "UNVERIFIABLE",
+          "predicted_verdict": "UNVERIFIABLE",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.8974,
+          "abstention_confidence": 0.8974,
+          "evidence_sufficiency": 0.0,
+          "stop_reason": "UNVERIFIABLE",
+          "latency_ms": 2.47,
+          "citations_count": 0,
+          "verified_spans_count": 0
+        },
+        {
+          "claim_id": "TATHV2-298",
+          "category": "insufficient_evidence",
+          "expected_verdict": "INSUFFICIENT_EVIDENCE",
+          "predicted_verdict": "INSUFFICIENT_EVIDENCE",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.1813,
+          "abstention_confidence": 0.9063,
+          "evidence_sufficiency": 0.0,
+          "stop_reason": "EVALUATION_COMPLETE",
+          "latency_ms": 1716.13,
+          "citations_count": 2,
+          "verified_spans_count": 0
+        },
+        {
+          "claim_id": "TATHV2-299",
+          "category": "insufficient_evidence",
+          "expected_verdict": "INSUFFICIENT_EVIDENCE",
+          "predicted_verdict": "INSUFFICIENT_EVIDENCE",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.1813,
+          "abstention_confidence": 0.9063,
+          "evidence_sufficiency": 0.0,
+          "stop_reason": "EVALUATION_COMPLETE",
+          "latency_ms": 1428.23,
+          "citations_count": 2,
+          "verified_spans_count": 0
+        },
+        {
+          "claim_id": "TATHV2-300",
+          "category": "insufficient_evidence",
+          "expected_verdict": "INSUFFICIENT_EVIDENCE",
+          "predicted_verdict": "INSUFFICIENT_EVIDENCE",
+          "is_correct": true,
+          "is_forbidden": false,
+          "confidence": 0.1813,
+          "abstention_confidence": 0.9063,
+          "evidence_sufficiency": 0.0,
+          "stop_reason": "EVALUATION_COMPLETE",
+          "latency_ms": 1359.19,
+          "citations_count": 2,
+          "verified_spans_count": 0
+        }
+      ]
+    }
+  ],
+  "ledger": {
+    "max_authorized_usd": 2.0,
+    "remaining_authorized_usd": 1.657237,
+    "total_attempts": 301,
+    "succeeded_attempts": 301,
+    "failed_attempts": 0,
+    "open_reservations": 0,
+    "prompt_tokens": 254995,
+    "output_tokens": 106507,
+    "total_tokens": 361502,
+    "estimated_reserved_usd_sum": 0.548121,
+    "metered_estimated_consumption_usd": 0.342763,
+    "actual_billed_usd": null,
+    "billing_note": "metered_estimated_consumption_usd derives from API token counts and configured per-call rates; actual_billed_usd requires provider invoice export.",
+    "by_provider": {
+      "gemini_llm": {
+        "attempts": 301,
+        "succeeded": 301,
+        "failed": 0,
+        "prompt_tokens": 254995,
+        "output_tokens": 106507,
+        "estimated_usd": 0.342763
+      }
+    }
+  }
+}

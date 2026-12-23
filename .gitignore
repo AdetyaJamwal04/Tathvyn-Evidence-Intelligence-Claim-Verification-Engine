@@ -78,6 +78,9 @@ project_audit/
 .env
 .env.*
 *.env
+
+# Local immutable inference replay traces (manifests committed under reports/)
+backend/artifacts/replay/
 frontend/.env*
 
 !*.env.example

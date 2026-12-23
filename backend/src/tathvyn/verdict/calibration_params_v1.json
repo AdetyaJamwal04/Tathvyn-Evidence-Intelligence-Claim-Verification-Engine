@@ -1,0 +1,11 @@
+{
+  "calibration_version": "v1-cal18-hybrid",
+  "confidence_target": "SELECTED_VERDICT_CORRECTNESS",
+  "fitted_on": "tests/benchmarks/data/calibration_split_v1.json",
+  "n_calibration_samples": 18,
+  "temperature": 0.8,
+  "suff_floor": 0.8,
+  "suff_span": 0.2,
+  "abstention_cap": 0.35,
+  "unverifiable_prior": 0.85
+}

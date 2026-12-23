@@ -76,6 +76,7 @@ def test_english_homograph_claims_not_rejected_as_portuguese_or_spanish() -> Non
         "Do electric vehicles produce more lifetime emissions?",
         "Electric vehicles produce fewer lifetime emissions than gasoline cars.",
         "A solar eclipse occurs when the Moon passes between Earth and the Sun.",
+        "A newly formed stealth startup raised Series A funding from undisclosed investors.",
         "No human has walked on Mars.",
     ):
         assert enforce_language_gate(claim) == "en"

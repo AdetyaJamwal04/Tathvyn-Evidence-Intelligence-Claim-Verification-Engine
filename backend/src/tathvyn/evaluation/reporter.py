@@ -30,6 +30,16 @@ class BenchmarkReporter:
         Returns:
             str: GitHub-flavored Markdown formatted report.
         """
+        selective_risk_str = (
+            f"`{metrics.selective_risk * 100:.1f}%`"
+            if metrics.selective_risk is not None
+            else "`N/A`"
+        )
+        selective_status = (
+            "N/A (0% cov)"
+            if metrics.selective_risk is None
+            else ("✅ PASS" if metrics.selective_risk <= 0.10 else "⚠️ IN REVIEW")
+        )
         lines: list[str] = [
             f"# Tathvyn Evaluation Report — {benchmark_name}",
             "",
@@ -40,7 +50,10 @@ class BenchmarkReporter:
             f"| **Macro-F1** | `{metrics.macro_f1 * 100:.1f}%` | $\\ge 80.0\\%$ | {'✅ PASS' if metrics.macro_f1 >= 0.80 else '⚠️ IN REVIEW'} |",
             f"| **Overall Accuracy** | `{metrics.accuracy * 100:.1f}%` | $\\ge 85.0\\%$ | {'✅ PASS' if metrics.accuracy >= 0.85 else '⚠️ IN REVIEW'} |",
             f"| **Expected Calibration Error (ECE)** | `{metrics.expected_calibration_error:.4f}` | $\\le 0.0800$ | {'✅ PASS' if metrics.expected_calibration_error <= 0.08 else '⚠️ IN REVIEW'} |",
-            f"| **Brier Score** | `{metrics.brier_score:.4f}` | $\\le 0.1500$ | {'✅ PASS' if metrics.brier_score <= 0.15 else '⚠️ IN REVIEW'} |",
+            f"| **Brier Score (Correctness)** | `{metrics.brier_correctness:.4f}` | $\\le 0.1500$ | {'✅ PASS' if metrics.brier_correctness <= 0.15 else '⚠️ IN REVIEW'} |",
+            f"| **Selective Risk (Definitive Error Rate)** | {selective_risk_str} | $\\le 10.0\\%$ | {selective_status} |",
+            f"| **Definitive Coverage** | `{metrics.coverage * 100:.1f}%` | N/A | Reported |",
+            f"| **Operational / Unavailable Errors** | `{metrics.operational_error_count}` | `0` | {'✅ CLEAN' if metrics.operational_error_count == 0 else '⚠️ ERRORS'} |",
             f"| **Total Claims Evaluated** | `{metrics.total_samples}` | `50` | ✅ COMPLETE |",
             "",
             "---",

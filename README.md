@@ -1,6 +1,9 @@
 # Tathvyn - Evidence Intelligence & Automated Claim Verification Platform
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-tathvyn--app--261211.web.app-brightgreen.svg)](https://tathvyn-app-261211.web.app)
+[![v1.0 Release Status](https://img.shields.io/badge/v1.0_Release_Status-RELEASE__BLOCKED-red.svg)](backend/reports/v2_final_release_assessment.md)
+[![CI Pipeline](https://img.shields.io/badge/CI-4%2F4_PASSED-brightgreen.svg)](https://github.com/AdetyaJamwal04/Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/actions/runs/51357273724)
+[![Draft PR #1](https://img.shields.io/badge/PR-%231_Draft-blue.svg)](https://github.com/AdetyaJamwal04/Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/pull/1)
 [![Google Cloud Run](https://img.shields.io/badge/Google_Cloud_Run-Deployed-4285F4.svg)](https://tathvyn-backend-865120017688.us-central1.run.app/api/v1/health/live)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![Node.js 20+](https://img.shields.io/badge/node-20+-green.svg)](https://nodejs.org/)
@@ -8,11 +11,13 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111+-009688.svg)](https://fastapi.tiangolo.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Tathvyn** (*truth / factual reality*) is an enterprise-grade, evidence-intelligence platform for automated, calibrated, and audit-traceable claim verification. It decomposes natural language claims into verifiable atomic propositions, autonomously retrieves multi-source authoritative web evidence, validates quantitative and causal assertions, evaluates bidirectional semantic stances with local cross-encoders (DeBERTa NLI), and synthesizes calibrated epistemic verdicts.
+**Tathvyn** (*truth / factual reality*) is an evidence-intelligence platform for automated, calibrated, and audit-traceable claim verification. Under **Option A+** ([ADR-001](docs/adr/ADR-001-option-a-plus-epistemic-architecture.md)), it decomposes natural language claims into AST-structured atomic propositions, retrieves multi-source evidence via BM25 + dense RRF fusion, runs deterministic unit/temporal/provenance validators alongside lightweight local CPU transformers (`cross-encoder/nli-distilroberta-base`, `cross-encoder/ms-marco-MiniLM-L-6-v2`, `BAAI/bge-small-en-v1.5`), routes uncertain/high-risk evidence to bounded batched `gemini-3.5-flash-lite` contextual adjudication, and fails closed (`INSUFFICIENT_EVIDENCE / UNVERIFIED`) whenever required adjudication or full-text provenance is unavailable.
 
 ---
 
 ## 🚀 Live Production Deployment
+
+> **v1.0 EDD Release Classification: `RELEASE_BLOCKED`** (see [v2_final_release_assessment.md](backend/reports/v2_final_release_assessment.md) and [v2_residual_backlog.md](backend/reports/v2_residual_backlog.md)). Frozen candidate commit `76e0163` (`SELECTIVE_HYBRID`) failed adversarial safety regression (`5` forbidden hits across `HOLD10`/`HOLD2_12`: 4 unsafe factual assertions from confidence-only `>= 0.92` local NLI bypasses + 1 conservative abstention). The reported `96.67%` `v2.0` `blind_test` score is **provisional synthetic fixed-evidence performance against unreviewed (`MACHINE_DRAFT_UNREVIEWED`) labels**, not independently validated or open-web accuracy. No new deployment of `76e0163` is authorized.
 
 Tathvyn is live and deployed in production across Google Cloud:
 
@@ -48,7 +53,7 @@ Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/
 │   │   ├── claims/            # Normalization, clause decomposition, entity extraction
 │   │   ├── common/            # Canonical enums, Pydantic schemas, settings
 │   │   ├── evidence/          # Evidence assessment, numerical validation, conflict detection
-│   │   ├── models/            # DeBERTa-v3 NLI, MS-MARCO CrossEncoder reranker
+│   │   ├── models/            # Local CPU NLI (nli-distilroberta-base), MiniLM reranker, BGE embeddings, Gemini client
 │   │   ├── orchestration/     # Adaptive research graph, query formulator
 │   │   ├── retrieval/         # Multi-source resilient web search
 │   │   │   ├── providers/     # Search providers
@@ -59,7 +64,8 @@ Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/
 │   │   │   │   └── manager.py                # Multi-tier provider fallback manager
 │   │   │   ├── segmenter.py   # Overlapping sentence passage extraction
 │   │   │   └── security.py    # SSRF protection & IP validation
-│   │   ├── storage/           # Multi-tiered Redis & high-speed memory cache
+│   │   ├── application/       # Unified idempotent verification service across sync, SSE, worker, CLI
+│   │   ├── storage/           # Case/policy-versioned Redis & in-memory cache (ephemeral fallback)
 │   │   └── verdict/           # Epistemic aggregation, Brier calibration, grounded explainer
 │   ├── scripts/               # CLI verification & evaluation benchmark runners
 │   ├── tests/                 # Automated test suite & 50-claim seed benchmark
@@ -81,7 +87,7 @@ Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/
 
 1. **Multi-Tier Resilient Evidence Retrieval**:
    - Primary retrieval via **Tavily Search API** with sanitized token headers.
-   - Cloud-native live web fallback via **Google Search Grounding** (`gemini-2.5-flash`), bypassing cloud datacenter IP blocks.
+   - Cloud-native live web fallback via **Google Search Grounding** (`gemini-3.5-flash-lite`), bypassing cloud datacenter IP blocks.
    - Zero-key live web fallback via **DuckDuckGo Search Provider** and **Brave Search**.
    - **Zero Hallucination Safeguard**: Strictly rejects mock or placeholder (`example.org`) citations in production (`Refusing mock fallback`). When evidence is unavailable, the engine abstains safely (`INSUFFICIENT_EVIDENCE / UNVERIFIED`).
 
@@ -91,11 +97,12 @@ Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/
 3. **Deterministic Numerical & Date Gating**:
    - Separates calendar years (1800-2099) and alphanumeric model identifiers from quantitative metrics, preventing false numerical contradictions.
 
-4. **Local Neural Cross-Encoders**:
-   - Pre-cached container weights for `cross-encoder/ms-marco-MiniLM-L-6-v2` (semantic relevance reranking) and `cross-encoder/nli-distilroberta-base` (directional entailment/contradiction classification).
+4. **Hybrid Local Screening + Bounded Gemini Adjudication**:
+   - Pre-cached container weights (`1,179.7 MB` Peak RSS, `10.56s` CPU cold start) for `BAAI/bge-small-en-v1.5` (dense hybrid RRF), `cross-encoder/ms-marco-MiniLM-L-6-v2` (reranking), and `cross-encoder/nli-distilroberta-base` (directional NLI with `0.15` dominance margin).
+   - `RiskRouter` routes candidate non-neutral & high-risk passages to batched `gemini-3.5-flash-lite` contextual adjudication (SVO role alignment, attribution, modality, metric binding) with fail-closed `ADJUDICATION_UNAVAILABLE` gating.
 
-5. **Contradiction-Grounded Epistemic Refutation**:
-   - Refutes fabricated claims (e.g., fictitious military strikes or celebrity death hoaxes) when authoritative multi-source retrieval finds direct contradiction, while safely abstaining (`INSUFFICIENT_EVIDENCE` / `UNVERIFIABLE`) when evidence is absent.
+5. **Symmetric Epistemic Gates & Fail-Closed Refutation**:
+   - Applies symmetric `FULL_TEXT_EXTRACT` provenance, cluster-saturated weighting, and `0.55 / 1.5x` thresholds identically to `SUPPORTED` and `REFUTED`, abstaining cleanly (`INSUFFICIENT_EVIDENCE`) on missing primary checks, provider errors, or invalid API credentials.
 
 6. **Two-Tier Graceful Fallback System**:
    - **Static Edge Gateway (`404.html`)**: Edge fallback hosted on Firebase CDN with automatic and interactive live health diagnostics pinging `/api/v1/health`.
@@ -192,33 +199,21 @@ firebase deploy --only hosting
 
 ---
 
-## 📊 Verification Performance & Accuracy
+## 📊 v1.0 EDD Evaluation, CI & Container Verification Summary
 
-### Automated 50-Claim Gold Benchmark Results
+See **[`backend/reports/v2_final_release_assessment.md`](backend/reports/v2_final_release_assessment.md)**, **[`backend/reports/release_candidate_manifest.json`](backend/reports/release_candidate_manifest.json)**, and **[`backend/reports/v2_residual_backlog.md`](backend/reports/v2_residual_backlog.md)** for the complete v1.0 EDD closure (earlier Option A+ baseline & historical records preserved unchanged in [`option_a_plus_final_report.md`](backend/reports/option_a_plus_final_report.md), [`benchmark_report_v1.md`](backend/reports/benchmark_report_v1.md), and [`baseline_adversarial_v1.md`](backend/reports/baseline_adversarial_v1.md)).
 
-| Metric | Measured Value | Production Target | Status |
-| :--- | :--- | :--- | :---: |
-| **Overall Accuracy** | **76.0%** | $\ge 85.0\%$ | ⚠️ **IN REVIEW** |
-| **Macro-F1 Score** | **76.1%** | $\ge 80.0\%$ | ⚠️ **IN REVIEW** |
-| **Expected Calibration Error (ECE)** | **0.2133** | $\le 0.0800$ | ⚠️ **IN REVIEW** |
-| **Brier Calibration Score** | **0.2324** | $\le 0.1500$ | ⚠️ **IN REVIEW** |
+| Track / Check | Measured Outcome | Notes / Limitations |
+| :--- | :--- | :--- |
+| **GitHub Actions CI ([run `51357273724`](https://github.com/AdetyaJamwal04/Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/actions/runs/51357273724))** | **`4/4` jobs passed** | Backend Lint (`54s`), Backend Tests (`52s`), Frontend (`12s`), Container Build (`4m39s`) at `66766b5` |
+| **Draft Pull Request** | **[PR #1 (Draft)](https://github.com/AdetyaJamwal04/Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/pull/1)** | Open against `main`; preserves `RELEASE_BLOCKED` — do not merge or deploy |
+| **Linux Container (`backend/Dockerfile`, `a8eb72f`)** | **`live` `5.562s` / `ready` `11.714s`** | `2 vCPU / 2 GiB`, `HF_HUB_OFFLINE=1`, peak cgroup RAM `587.3 MB` (`0.574 GiB`); all 3 models load offline in `0.71s` (`427.6 MB` peak) |
+| **Local Offline Suite (`tests/unit/` + `test_replay_eval.py`)** | **`299` passed (`0` failed)** | `ruff check` passed; `mypy src/` 0 errors across 97 files; frontend `5/5` passed + build clean |
+| **v2.0 One-Shot `blind_test` (`N=60`, `SELECTIVE_HYBRID`)** | **`96.67%` acc / `0.9700` Macro-F1** | **Provisional synthetic fixed-evidence performance against unreviewed (`MACHINE_DRAFT_UNREVIEWED`) labels**, not independently validated or open-web accuracy (`ECE=0.1695`) |
+| **Consumed Adversarial Regression (`HOLD10` + `HOLD2_12`)** | **`5` forbidden hits (`RELEASE_BLOCKED`)** | 4 unsafe factual assertions (`HOLD-001`, `HOLD-003`, `HOLD2-003`, `HOLD2-012`) from confidence-only `>= 0.92` local NLI bypass + 1 conservative abstention (`HOLD-009`) |
+| **Live E2E Web Canaries (`8/8` completed)** | **`0` starvation failures** | `NASA_EUROPA_CLIPPER` (`16,421` passage / `3,144` LLM tokens), `SVO_FALSEHOOD` (`INSUFFICIENT_EVIDENCE`), `P50=13.47s`, `P95=17.94s` (local Windows CPU) |
 
-#### Per-Verdict Epistemic Class Performance
-- **`SUPPORTED`**: 73.7% Precision | 100.0% Recall | **84.9% F1** (14 claims)
-- **`REFUTED`**: 73.3% Precision | 64.7% Recall | **68.8% F1** (17 claims)
-- **`PARTIALLY_SUPPORTED`**: 100.0% Precision | 33.3% Recall | **50.0% F1** (9 claims)
-- **`INSUFFICIENT_EVIDENCE`**: 62.5% Precision | 100.0% Recall | **76.9% F1** (5 claims)
-- **`UNVERIFIABLE`**: 100.0% Precision | 100.0% Recall | **100.0% F1** (5 claims)
-
-### Real-World & Adversarial Claim Archetypes
-
-| Claim Archetype | Example Claim | Verdict | Calibrated Confidence | Evidence Sufficiency | Verified Sources |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| **Death Hoax Refutation** | *"Rahul Gandhi is dead"* | **LIKELY FALSE** (`REFUTED`) | **89.9%** | 100.0% | NDTV, Encyclopaedia Britannica, Wikipedia |
-| **Fabricated Event** | *"Narendra Modi ordered a nuclear strike on Karachi killing 3609 people."* | **LIKELY FALSE** (`REFUTED`) | **84.0%** | 100.0% | Reuters, BBC News, The Hindu |
-| **Historical Milestone** | *"Chandrayaan-3 landed on the moon in August 2023."* | **EVALUATED** | **—** | 100.0% | ISRO Official, Wikipedia, ANI News |
-| **Compound Factual** | *"India is the world's most populous nation and its economy is the fastest growing among major economies."* | **LIKELY TRUE** (`SUPPORTED`) | **88.5%** | 100.0% | World Bank, IMF, UN Population Division |
-| **Mixed / Partially False** | *"Chandrayaan-3 landed on the Moon in August 2023 and discovered an alien city."* | **LIKELY FALSE** (`REFUTED`) | **89.5%** | 100.0% | ISRO Mission Logs, Nature Astronomy |
+*Historical note:* Earlier pre-remediation Option A+ runs hit a runtime `400 API_KEY_INVALID` blocker on `HOLD-009` prior to Secret Manager credential wiring; that credential issue was resolved before the v1.0 EDD cycle (`$0.437713 / $2.0000 USD` cumulative metered estimate, `actual_billed_usd = null`). Async jobs and idempotency keys operate in `ephemeral_memory` / `in_process` scope unless external Redis is configured. Durable PostgreSQL + pgvector persistence remains deferred per [ADR-001](docs/adr/ADR-001-option-a-plus-epistemic-architecture.md).
 
 ---
 
@@ -308,16 +303,15 @@ The test suites validate:
 
 ## 📚 Complete Engineering Documentation
 
-Comprehensive architectural specifications, threat models, and engineering decision records are located in [docs/](docs/):
+Authoritative architectural specifications, release assessments, and decision records are located in [docs/](docs/):
 
-- **[docs/GCP_DEPLOYMENT_GUIDE.md](docs/GCP_DEPLOYMENT_GUIDE.md)**: Complete GCP Cloud Run & Firebase production runbook.
-- **[docs/01-product-vision.md](docs/01-product-vision.md)**: Product philosophy and epistemic principles.
-- **[docs/05-verification-methodology.md](docs/05-verification-methodology.md)**: End-to-end verification lifecycle.
-- **[docs/06-retrieval-strategy.md](docs/06-retrieval-strategy.md)**: Multi-provider search and ranking fusion.
-- **[docs/10-model-architecture.md](docs/10-model-architecture.md)**: Cross-encoder and NLI pipelines.
-- **[docs/17-verdict-engine-and-calibration.md](docs/17-verdict-engine-and-calibration.md)**: Brier calibration and epistemic aggregation.
-- **[docs/20-security-safety-and-adversarial-resilience.md](docs/20-security-safety-and-adversarial-resilience.md)**: SSRF prevention, prompt injection mitigation, and isolation.
-- **[docs/24-api-and-product-contracts.md](docs/24-api-and-product-contracts.md)**: RFC-7807 error handling and API contracts.
+- **[docs/architecture.md](docs/architecture.md)**: Frozen Option A+ architecture, model stack, and 3-pool budget profiles.
+- **[docs/verification-methodology.md](docs/verification-methodology.md)**: Claim decomposition, retrieval, safety clamps, provenance, and calibration.
+- **[docs/evaluation-and-release.md](docs/evaluation-and-release.md)**: v2.0 300-claim corpus, exact-request JSONL replay, and `RELEASE_BLOCKED` closure.
+- **[docs/api-and-security.md](docs/api-and-security.md)**: REST/SSE API contracts, idempotency, SSRF pinning, and prompt isolation.
+- **[docs/deployment-and-operations.md](docs/deployment-and-operations.md)**: Authoritative `backend/Dockerfile`, Cloud Run production IAM finding, and staging prep (`concurrency=4`).
+- **[docs/GCP_DEPLOYMENT_GUIDE.md](docs/GCP_DEPLOYMENT_GUIDE.md)**: Step-by-step GCP Cloud Run & Firebase Hosting runbook.
+- **[docs/adr/](docs/adr/)**: Architecture Decision Records (`ADR-001`, `ADR-002`).
 
 ---
 

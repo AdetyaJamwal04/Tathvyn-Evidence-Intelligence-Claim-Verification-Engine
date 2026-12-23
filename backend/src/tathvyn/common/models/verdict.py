@@ -5,7 +5,12 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field
 
-from tathvyn.common.enums import InternalVerdict, PublicVerdict
+from tathvyn.common.enums import (
+    CitationAssessmentStatus,
+    InternalVerdict,
+    PassageOrigin,
+    PublicVerdict,
+)
 
 
 class Citation(BaseModel):
@@ -16,6 +21,11 @@ class Citation(BaseModel):
     domain: str
     url: str
     authority_class: str
+    evidence_origin: str = PassageOrigin.UNKNOWN.value
+    assessment_status: str = CitationAssessmentStatus.UNVERIFIED.value
+    relationship: str = "NEUTRAL"
+    verified_span: bool = True
+    atom_id: str | None = None
     publication_date: datetime | None = None
     supporting_passage: str
 
@@ -30,6 +40,10 @@ class VerdictDecision(BaseModel):
         ..., ge=0.0, le=1.0, description="Empirically calibrated confidence score"
     )
     evidence_sufficiency: float = Field(..., ge=0.0, le=1.0)
+    sufficiency_applicable: bool = True
+    abstention_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    confidence_target: str = "SELECTED_VERDICT_CORRECTNESS"
+    calibration_version: str = "v1-cal18"
     stop_reason: str
     summary_text: str
     citations: list[Citation] = Field(default_factory=list)

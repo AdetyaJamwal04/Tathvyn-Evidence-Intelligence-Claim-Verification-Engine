@@ -20,6 +20,7 @@ class LanguageDetectionResult(NamedTuple):
 # Common function words / stopwords for high-accuracy fast identification
 _LANGUAGE_STOPWORDS: dict[str, set[str]] = {
     "en": {
+        "an",
         "and",
         "are",
         "as",
@@ -241,8 +242,12 @@ def detect_language(text: str) -> LanguageDetectionResult:
     confidence = round(
         min(1.0, 0.60 + (max_hits / len(words)) * 0.40 + (max_hits / total_hits) * 0.30), 2
     )
-    if best_lang != "en" and max_hits < 2:
-        # Never reject English claims with >=0.85 confidence from a single short stopword match
+    non_single_hits = sum(
+        1 for w in words
+        if len(w) > 1 and w in _LANGUAGE_STOPWORDS.get(best_lang, set())
+    )
+    if best_lang != "en" and non_single_hits < 2:
+        # Never reject English claims with >=0.85 confidence from ambiguous single-letter or <2 foreign hits
         confidence = min(confidence, 0.78)
     is_supported = best_lang == "en"
 

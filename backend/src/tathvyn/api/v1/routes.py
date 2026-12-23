@@ -7,18 +7,21 @@ from collections.abc import AsyncGenerator
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response, status
 from fastapi.responses import StreamingResponse
 
 from tathvyn.api.schemas import (
     AsyncResearchJobRequest,
     AsyncResearchJobResponse,
-    CitationSchema,
     ClaimVerificationRequest,
     ClaimVerificationResponse,
     HealthCheckResponse,
     ReadinessCheckResponse,
     ResearchJobStatusResponse,
+)
+from tathvyn.application.service import (
+    VerificationApplicationService,
+    get_verification_service,
 )
 from tathvyn.common.config import get_settings
 from tathvyn.common.logging import get_logger
@@ -54,35 +57,9 @@ def get_default_engine() -> AdaptiveResearchEngine:
     return _DEFAULT_ENGINE
 
 
-def _build_verification_response(
-    request: ClaimVerificationRequest,
-    decision: Any,
-    latency_ms: float,
-) -> ClaimVerificationResponse:
-    citations_schema = [
-        CitationSchema(
-            citation_id=c.citation_id,
-            url=c.url,
-            source_name=c.source_name,
-            domain=c.domain,
-            authority_class=c.authority_class,
-            supporting_passage=c.supporting_passage,
-        )
-        for c in decision.citations
-    ]
-    return ClaimVerificationResponse(
-        request_id=request.request_id,
-        claim=request.claim,
-        verdict=decision.verdict,
-        public_label=decision.public_label,
-        confidence=decision.confidence,
-        evidence_sufficiency=decision.evidence_sufficiency,
-        framing_concerns=decision.framing_concerns,
-        stop_reason=decision.stop_reason,
-        summary_text=decision.summary_text,
-        citations=citations_schema,
-        latency_ms=latency_ms,
-    )
+def get_service(req: Request) -> VerificationApplicationService:
+    """Return app-scoped or singleton VerificationApplicationService."""
+    return getattr(req.app.state, "verification_service", None) or get_verification_service()
 
 
 @router.post(
@@ -95,48 +72,28 @@ def _build_verification_response(
 async def check_claim(
     request: ClaimVerificationRequest,
     req: Request,
+    response: Response,
 ) -> ClaimVerificationResponse:
+    service = get_service(req)
     cache = getattr(req.app.state, "cache_manager", None) or get_cache_manager()
     engine = getattr(req.app.state, "research_engine", None) or get_default_engine()
     degradation = getattr(req.app.state, "degradation_controller", None) or get_degradation_controller()
     queue_manager = getattr(req.app.state, "job_queue", None) or get_default_job_queue()
+    idempotency_key = req.headers.get("x-idempotency-key")
 
-    if degradation.is_circuit_open():
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Verification service is temporarily overloaded; circuit breaker open.",
-        )
-
-    # 1. Dynamic Depth Adjustment under heavy load + depth-keyed Verdict Cache
-    backlog = await queue_manager.get_queue_backlog()
-    effective_depth = degradation.adjust_depth(request.depth, current_queue_backlog=backlog)
-    cached_payload = await cache.get_cached_verdict(request.claim, depth=effective_depth.value)
-    if cached_payload is not None:
-        logger.info("Serving claim verdict from cache", claim=request.claim, depth=effective_depth.value)
-        cached_payload["request_id"] = request.request_id
-        return ClaimVerificationResponse.model_validate(cached_payload)
-
-    start_time = time.perf_counter()
-    try:
-        decision, state = await engine.verify(
-            claim_text=request.claim,
-            depth=effective_depth,
-            request_id=request.request_id,
-        )
-        latency_ms = round((time.perf_counter() - start_time) * 1000, 2)
-        degradation.record_request(latency_seconds=latency_ms / 1000.0, success=True)
-    except Exception as e:
-        degradation.record_request(latency_seconds=time.perf_counter() - start_time, success=False)
-        raise e
-
-    response_obj = _build_verification_response(request, decision, latency_ms)
-
-    # 3. Store in Verdict Cache (TTL: 24h)
-    await cache.set_cached_verdict(
-        request.claim, response_obj.model_dump(mode="json"), depth=effective_depth.value
+    result = await service.execute_sync(
+        claim=request.claim,
+        depth=request.depth,
+        request_id=request.request_id,
+        engine=engine,
+        cache=cache,
+        queue_manager=queue_manager,
+        degradation=degradation,
+        idempotency_key=idempotency_key,
+        as_of=request.as_of,
     )
-
-    return response_obj
+    response.headers["X-Idempotency-Scope"] = "in_process"
+    return result
 
 
 @router.post(
@@ -148,59 +105,38 @@ async def stream_verify_claim(
     request: ClaimVerificationRequest,
     req: Request,
 ) -> StreamingResponse:
+    service = get_service(req)
     cache = getattr(req.app.state, "cache_manager", None) or get_cache_manager()
     engine = getattr(req.app.state, "research_engine", None) or get_default_engine()
     degradation = getattr(req.app.state, "degradation_controller", None) or get_degradation_controller()
     queue_manager = getattr(req.app.state, "job_queue", None) or get_default_job_queue()
+    idempotency_key = req.headers.get("x-idempotency-key")
 
-    if degradation.is_circuit_open():
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Verification service is temporarily overloaded; circuit breaker open.",
-        )
+    await service.validate_stream_admission(
+        claim=request.claim,
+        depth=request.depth,
+        degradation=degradation,
+        idempotency_key=idempotency_key,
+        as_of=request.as_of,
+    )
 
     async def event_generator() -> AsyncGenerator[str, None]:
-        start_time = time.perf_counter()
-
-        backlog = await queue_manager.get_queue_backlog()
-        effective_depth = degradation.adjust_depth(request.depth, current_queue_backlog=backlog)
-
-        # 1. Check Verdict Cache for repeat claims (<50ms response)
-        cached_payload = await cache.get_cached_verdict(request.claim, depth=effective_depth.value)
-        if cached_payload is not None:
-            cached_payload["request_id"] = str(request.request_id)
-            yield f"data: {json.dumps({'stage': 'CACHED', 'message': 'Instant cache retrieval (<50ms)'})}\n\n"
-            yield f"data: {json.dumps({'stage': 'COMPLETED', 'result': cached_payload})}\n\n"
-            return
-
         try:
-            async for event in engine.verify_stream(
-                claim_text=request.claim,
-                depth=effective_depth,
+            async for event in service.stream_events(
+                claim=request.claim,
+                depth=request.depth,
                 request_id=request.request_id,
+                engine=engine,
+                cache=cache,
+                queue_manager=queue_manager,
+                degradation=degradation,
+                idempotency_key=idempotency_key,
+                as_of=request.as_of,
             ):
-                stage = event.get("stage", "")
-                if stage == "COMPLETED":
-                    decision = event["decision"]
-                    latency_ms = round((time.perf_counter() - start_time) * 1000, 2)
-                    response_obj = _build_verification_response(request, decision, latency_ms)
-                    await cache.set_cached_verdict(
-                        request.claim,
-                        response_obj.model_dump(mode="json"),
-                        depth=effective_depth.value,
-                    )
-                    payload = {"stage": "COMPLETED", "result": response_obj.model_dump(mode="json")}
-                    yield f"data: {json.dumps(payload)}\n\n"
-                else:
-                    clean_event = {k: v for k, v in event.items() if isinstance(v, (str, int, float, bool, list, dict))}
-                    yield f"data: {json.dumps(clean_event)}\n\n"
+                yield f"data: {json.dumps(event)}\n\n"
         except Exception as e:
             from tathvyn.common.exceptions import VeriFactException
 
-            degradation.record_request(
-                latency_seconds=time.perf_counter() - start_time, success=False
-            )
-            logger.error("Error in verify_stream", error=str(e), exc_info=True)
             if isinstance(e, VeriFactException) and e.status_code < 500:
                 payload = {"stage": "FAILED", "error": e.message, "error_code": e.error_code}
             else:
@@ -218,6 +154,7 @@ async def stream_verify_claim(
             "Cache-Control": "no-cache",
             "Connection": "keep-alive",
             "X-Accel-Buffering": "no",
+            "X-Idempotency-Scope": "in_process",
         },
     )
 
@@ -303,10 +240,11 @@ async def health_check() -> HealthCheckResponse:
 
     return HealthCheckResponse(
         status="healthy" if redis_connected else "degraded",
-        version="1.0.0",
+        version=get_settings().app_version,
         uptime_seconds=uptime,
         database_connected=False,
         redis_connected=redis_connected,
+        persistence_mode="redis" if redis_connected else "ephemeral_memory",
     )
 
 
@@ -342,11 +280,11 @@ async def readiness_check() -> ReadinessCheckResponse:
         redis_info = {"available": False, "error": str(e)}
 
     nli_status = probe_nli_model()
-    is_ready = bool(nli_status.get("nli_model"))
+    is_ready = (nli_status.get("status") == "READY") and not bool(nli_status.get("fallback"))
 
     return ReadinessCheckResponse(
         status="ready" if is_ready else "degraded",
-        version="1.0.0",
+        version=get_settings().app_version,
         uptime_seconds=uptime,
         redis=redis_info,
         nli_model=nli_status,

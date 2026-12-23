@@ -1,6 +1,6 @@
 [project]
 name = "tathvyn"
-version = "0.1.0"
+version = "1.0.0"
 description = "Evidence-Grounded Automated Claim Verification Platform"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -85,4 +85,8 @@ asyncio_mode = "auto"
 pythonpath = ["src"]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
+markers = [
+    "eval: Offline real-model evaluation suite",
+    "live_eval: Opt-in capped live external retrieval and Gemini adjudication smoke",
+]
 addopts = "-v --cov=src/tathvyn --cov-report=term-missing"

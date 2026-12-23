@@ -6,7 +6,13 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field
 
-from tathvyn.common.enums import InternalVerdict, PublicVerdict, ResearchDepth
+from tathvyn.common.enums import (
+    CitationAssessmentStatus,
+    InternalVerdict,
+    PassageOrigin,
+    PublicVerdict,
+    ResearchDepth,
+)
 
 
 class CitationSchema(BaseModel):
@@ -17,6 +23,11 @@ class CitationSchema(BaseModel):
     source_name: str
     domain: str
     authority_class: str = "PRIMARY"
+    evidence_origin: str = PassageOrigin.UNKNOWN.value
+    assessment_status: str = CitationAssessmentStatus.UNVERIFIED.value
+    relationship: str = "NEUTRAL"
+    verified_span: bool = True
+    atom_id: str | None = None
     supporting_passage: str
 
 
@@ -38,6 +49,10 @@ class ClaimVerificationRequest(BaseModel):
         default_factory=uuid4,
         description="Optional client-generated tracking UUID.",
     )
+    as_of: str | None = Field(
+        default=None,
+        description="Optional reference date/timestamp bounding temporal interpretation.",
+    )
 
 
 class ClaimVerificationResponse(BaseModel):
@@ -49,10 +64,16 @@ class ClaimVerificationResponse(BaseModel):
     public_label: PublicVerdict
     confidence: float
     evidence_sufficiency: float
+    sufficiency_applicable: bool = True
+    abstention_confidence: float | None = None
+    confidence_target: str = "SELECTED_VERDICT_CORRECTNESS"
+    calibration_version: str = "v1-cal18"
     framing_concerns: bool
     stop_reason: str
     summary_text: str
     citations: list[CitationSchema] = Field(default_factory=list)
+    idempotency_scope: str = "in_process"
+    usage_summary: dict[str, Any] = Field(default_factory=dict)
     latency_ms: float
     verified_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
@@ -104,6 +125,7 @@ class HealthCheckResponse(BaseModel):
     uptime_seconds: float
     database_connected: bool
     redis_connected: bool
+    persistence_mode: str = "ephemeral_memory"
     timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 

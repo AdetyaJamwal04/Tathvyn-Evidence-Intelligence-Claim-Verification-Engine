@@ -9,7 +9,7 @@ import asyncio
 import time
 from uuid import UUID
 
-from tathvyn.api.schemas import CitationSchema, ClaimVerificationResponse
+from tathvyn.application.service import build_verification_response
 from tathvyn.common.logging import get_logger
 from tathvyn.orchestration.engine import AdaptiveResearchEngine
 from tathvyn.workers.queue import JobQueueManager
@@ -86,31 +86,12 @@ class ResearchWorker:
             )
 
             latency_ms = round((time.perf_counter() - start_time) * 1000, 2)
-
-            citations_schema = [
-                CitationSchema(
-                    citation_id=c.citation_id,
-                    url=c.url,
-                    source_name=c.source_name,
-                    domain=c.domain,
-                    authority_class=c.authority_class,
-                    supporting_passage=c.supporting_passage,
-                )
-                for c in decision.citations
-            ]
-
-            response_payload = ClaimVerificationResponse(
+            response_payload = build_verification_response(
                 request_id=job_id,
                 claim=job.claim,
-                verdict=decision.verdict,
-                public_label=decision.public_label,
-                confidence=decision.confidence,
-                evidence_sufficiency=decision.evidence_sufficiency,
-                framing_concerns=decision.framing_concerns,
-                stop_reason=decision.stop_reason,
-                summary_text=decision.summary_text,
-                citations=citations_schema,
+                decision=decision,
                 latency_ms=latency_ms,
+                state=state if hasattr(state, "budget_consumed") else None,
             )
 
             await self.queue_manager.update_job_status(
