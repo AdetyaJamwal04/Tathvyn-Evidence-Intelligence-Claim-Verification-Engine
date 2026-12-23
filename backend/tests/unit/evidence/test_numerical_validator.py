@@ -85,3 +85,14 @@ def test_version_numbers_ignored_and_missing_evidence_numbers_not_valid() -> Non
     )
     assert absent_res.is_compatible is False
     assert absent_res.validation_status == "NO_EVIDENCE_NUMBERS"
+
+
+def test_negated_contrastive_numbers_in_evidence_are_ignored() -> None:
+    """Negated benchmark targets ('well below 15%') cannot falsely validate mismatched claim quantities."""
+    res = validate_numerical_consistency(
+        "The Federal Reserve raised interest rates to 15% in 2023.",
+        "The Federal Reserve's federal funds rate peaked at 5.25% to 5.50% in July 2023, well below 15%.",
+    )
+    assert res.is_compatible is False
+    assert res.validation_status == "NUMERICAL_MISMATCH"
+    assert 15.0 not in res.evidence_numbers

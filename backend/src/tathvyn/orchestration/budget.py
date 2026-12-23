@@ -22,7 +22,7 @@ logger = get_logger("budget_tracker")
 
 
 class BudgetLimits(NamedTuple):
-    """Configuration limits for an execution run."""
+    """Configuration limits for an execution run across retrieval, local, and hosted tiers."""
 
     max_queries: int
     max_iterations: int
@@ -30,6 +30,8 @@ class BudgetLimits(NamedTuple):
     max_latency_seconds: float
     max_llm_calls: int = 5
     max_usd: float = 0.025
+    max_passage_tokens: int = 40_000
+    max_local_tokens: int = 50_000
 
 
 class UsageLedgerEntry(BaseModel):
@@ -57,6 +59,8 @@ _DEFAULT_LIMITS: dict[ResearchDepth, BudgetLimits] = {
         max_latency_seconds=20.0,
         max_llm_calls=4,
         max_usd=0.025,
+        max_passage_tokens=40_000,
+        max_local_tokens=50_000,
     ),
     ResearchDepth.STANDARD: BudgetLimits(
         max_queries=6,
@@ -65,6 +69,8 @@ _DEFAULT_LIMITS: dict[ResearchDepth, BudgetLimits] = {
         max_latency_seconds=35.0,
         max_llm_calls=5,
         max_usd=0.035,
+        max_passage_tokens=80_000,
+        max_local_tokens=100_000,
     ),
     ResearchDepth.DEEP: BudgetLimits(
         max_queries=10,
@@ -73,6 +79,8 @@ _DEFAULT_LIMITS: dict[ResearchDepth, BudgetLimits] = {
         max_latency_seconds=60.0,
         max_llm_calls=8,
         max_usd=0.055,
+        max_passage_tokens=150_000,
+        max_local_tokens=180_000,
     ),
 }
 
@@ -91,6 +99,8 @@ class BudgetTracker:
         )
         self.queries_consumed = 0
         self.tokens_consumed = 0
+        self.passage_tokens_consumed = 0
+        self.local_tokens_consumed = 0
         self.llm_calls_consumed = 0
         self.usd_reserved = 0.0
         self.usd_consumed = 0.0
@@ -257,9 +267,24 @@ class BudgetTracker:
                 )
 
     def record_tokens(self, count: int) -> None:
-        """Record consumed LLM/transformer tokens."""
+        """Record consumed hosted LLM tokens."""
         with self._lock:
             self.tokens_consumed += count
+
+    def can_ingest_passage_tokens(self, additional_tokens: int) -> bool:
+        """Check whether retrieved passage ingestion fits inside max_passage_tokens."""
+        with self._lock:
+            return (self.passage_tokens_consumed + additional_tokens) <= self.limits.max_passage_tokens
+
+    def record_passage_tokens(self, count: int) -> None:
+        """Record retrieved passage tokens separately from hosted LLM allowance."""
+        with self._lock:
+            self.passage_tokens_consumed += max(0, count)
+
+    def record_local_tokens(self, count: int) -> None:
+        """Record local NLI/transformer tokens separately from hosted LLM allowance."""
+        with self._lock:
+            self.local_tokens_consumed += max(0, count)
 
     def record_iteration(self) -> None:
         """Increment completed research iteration count."""
@@ -286,6 +311,18 @@ class BudgetTracker:
                     resource_type=BudgetUnit.TOKENS.value,
                     limit=float(self.limits.max_tokens),
                     consumed=float(self.tokens_consumed),
+                )
+            if self.passage_tokens_consumed > self.limits.max_passage_tokens:
+                raise BudgetExhaustedError(
+                    resource_type=BudgetUnit.PASSAGE_TOKENS.value,
+                    limit=float(self.limits.max_passage_tokens),
+                    consumed=float(self.passage_tokens_consumed),
+                )
+            if self.local_tokens_consumed > self.limits.max_local_tokens:
+                raise BudgetExhaustedError(
+                    resource_type=BudgetUnit.LOCAL_TOKENS.value,
+                    limit=float(self.limits.max_local_tokens),
+                    consumed=float(self.local_tokens_consumed),
                 )
             total_usd = self.usd_consumed + self._outstanding_reserved_usd()
             if total_usd > (self.limits.max_usd + 1e-9):

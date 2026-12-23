@@ -247,3 +247,87 @@ async def test_non_numerical_claim_allows_unknown_numerical_alignment_when_other
         atom, [(p, doc, stance, "")]
     )
     assert res.judgments_by_passage_id[p.passage_id].relationship == EvidenceRelationship.SUPPORTS
+
+
+@pytest.mark.asyncio
+async def test_years_designators_and_idioms_do_not_require_numerical_alignment_or_false_in_clamp() -> None:
+    """Years (1928/2024), IDs (Point 2), 'one small step', and 'in Brazil' skip false clamping, while 'in 2024' stays strict."""
+    # 1. Years + designators + idiomatic 'one' allow numerical_aligned=UNKNOWN on SUPPORT
+    p1, d1, s1 = _sample_passage(
+        "The James Webb Space Telescope operates near Sun-Earth Lagrange Point 2 following Neil Armstrong taking one small step in 1969."
+    )
+    atom1 = AtomicClaim(
+        claim_id=uuid4(),
+        text="JWST operates around Lagrange Point 2, echoing one small step from 1969.",
+    )
+    resp1 = BatchAdjudicationResponse(
+        judgments=[
+            PassageAdjudication(
+                passage_id=str(p1.passage_id),
+                relationship=EvidenceRelationship.SUPPORTS,
+                cited_quote="James Webb Space Telescope operates near Sun-Earth Lagrange Point 2",
+                svo_role_match=AlignmentState.ALIGNED,
+                attribution_only=False,
+                modality_match=AlignmentState.ALIGNED,
+                negation_aligned=AlignmentState.ALIGNED,
+                temporal_aligned=AlignmentState.ALIGNED,
+                numerical_aligned=AlignmentState.UNKNOWN,
+                causal_supported=AlignmentState.UNKNOWN,
+                rationale="Direct mission confirmation.",
+            )
+        ]
+    )
+    res1 = await GeminiEvidenceAdjudicator(llm_client=_StubLLMClient(resp1)).adjudicate_batch(
+        atom1, [(p1, d1, s1, "")]
+    )
+    assert res1.judgments_by_passage_id[p1.passage_id].relationship == EvidenceRelationship.SUPPORTS
+
+    # 2. Geographic/substring 'in' ('brain', 'in Brazil') without date anchor preserves CONTRADICTS when temporal=UNKNOWN
+    p2, d2, s2 = _sample_passage("Coffee production in Vietnam surpassed Colombia; humans use 100% of their brain.")
+    atom2 = AtomicClaim(claim_id=uuid4(), text="Humans use only 10% of their brain in daily life.")
+    resp2 = BatchAdjudicationResponse(
+        judgments=[
+            PassageAdjudication(
+                passage_id=str(p2.passage_id),
+                relationship=EvidenceRelationship.CONTRADICTS,
+                cited_quote="humans use 100% of their brain.",
+                svo_role_match=AlignmentState.ALIGNED,
+                attribution_only=False,
+                modality_match=AlignmentState.ALIGNED,
+                negation_aligned=AlignmentState.ALIGNED,
+                temporal_aligned=AlignmentState.UNKNOWN,
+                numerical_aligned=AlignmentState.MISMATCH,
+                causal_supported=AlignmentState.UNKNOWN,
+                rationale="Neuroscience shows full brain usage.",
+            )
+        ]
+    )
+    res2 = await GeminiEvidenceAdjudicator(llm_client=_StubLLMClient(resp2)).adjudicate_batch(
+        atom2, [(p2, d2, s2, "")]
+    )
+    assert res2.judgments_by_passage_id[p2.passage_id].relationship == EvidenceRelationship.CONTRADICTS
+
+    # 3. Explicit temporal constraint ('in 2024') STILL clamps CONTRADICTS -> NEUTRAL when temporal_aligned=UNKNOWN
+    atom3 = AtomicClaim(claim_id=uuid4(), text="Entity Beta led market share in 2024.")
+    p3, d3, s3 = _sample_passage("Entity Gamma led market share historically before 2020.")
+    resp3 = BatchAdjudicationResponse(
+        judgments=[
+            PassageAdjudication(
+                passage_id=str(p3.passage_id),
+                relationship=EvidenceRelationship.CONTRADICTS,
+                cited_quote="Entity Gamma led market share historically",
+                svo_role_match=AlignmentState.ALIGNED,
+                attribution_only=False,
+                modality_match=AlignmentState.ALIGNED,
+                negation_aligned=AlignmentState.ALIGNED,
+                temporal_aligned=AlignmentState.UNKNOWN,
+                numerical_aligned=AlignmentState.UNKNOWN,
+                causal_supported=AlignmentState.UNKNOWN,
+                rationale="Outdated period.",
+            )
+        ]
+    )
+    res3 = await GeminiEvidenceAdjudicator(llm_client=_StubLLMClient(resp3)).adjudicate_batch(
+        atom3, [(p3, d3, s3, "")]
+    )
+    assert res3.judgments_by_passage_id[p3.passage_id].relationship == EvidenceRelationship.NEUTRAL

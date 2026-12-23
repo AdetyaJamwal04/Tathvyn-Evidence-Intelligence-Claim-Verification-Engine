@@ -12,7 +12,7 @@ from tathvyn.common.enums import (
 )
 from tathvyn.common.models.claim import AtomicClaim
 from tathvyn.common.models.source import Passage
-from tathvyn.evidence.risk_router import CandidateForRouting, RiskRouter
+from tathvyn.evidence.risk_router import CandidateForRouting, RiskRouter, RoutingMode
 from tathvyn.models.interfaces import StanceScoreResult
 
 
@@ -91,3 +91,50 @@ def test_symmetric_support_and_contradiction_trigger_adjudication() -> None:
 
     assert router.assess(atom, [CandidateForRouting(passage=p, stance=sup_stance, relevance_score=0.80)]).needs_adjudication is True
     assert router.assess(atom, [CandidateForRouting(passage=p, stance=con_stance, relevance_score=0.80)]).needs_adjudication is True
+
+
+def test_ablation_routing_modes_behave_deterministically() -> None:
+    """Controlled ablation configs behave orthogonally without altering STRICT_HYBRID defaults."""
+    atom = AtomicClaim(claim_id=uuid4(), text="Entity A opened Plant B in 2024.")
+    p_full = _make_passage("Entity A opened Plant B in 2024.", origin=PassageOrigin.FULL_TEXT_EXTRACT)
+    high_sup = StanceScoreResult(
+        relationship=EvidenceRelationship.SUPPORTS,
+        entailment_prob=0.96,
+        contradiction_prob=0.01,
+        neutral_prob=0.03,
+    )
+    low_neut = StanceScoreResult(
+        relationship=EvidenceRelationship.NEUTRAL,
+        entailment_prob=0.05,
+        contradiction_prob=0.05,
+        neutral_prob=0.90,
+    )
+
+    nli_router = RiskRouter(mode=RoutingMode.NLI_ONLY)
+    assert nli_router.assess(atom, [CandidateForRouting(p_full, high_sup, relevance_score=0.85)]).needs_adjudication is False
+
+    gemini_all_router = RiskRouter(mode=RoutingMode.GEMINI_ALL_NO_LOCAL_NLI)
+    assert gemini_all_router.assess(atom, [CandidateForRouting(p_full, low_neut, relevance_score=0.05)]).needs_adjudication is True
+
+    selective_router = RiskRouter(mode=RoutingMode.SELECTIVE_HYBRID)
+    # High-confidence simple full-text non-neutral skips Gemini in selective ablation
+    assert (
+        selective_router.assess(
+            atom,
+            [CandidateForRouting(p_full, high_sup, relevance_score=0.85, numerical_status="NO_NUMERICAL_ASSERTION")],
+            claim_complexity=ClaimComplexity.SIMPLE,
+            claim_types={ClaimType.FACTUAL},
+        ).needs_adjudication
+        is False
+    )
+    # Strict hybrid still verifies every candidate stance
+    strict_router = RiskRouter(mode=RoutingMode.STRICT_HYBRID)
+    assert (
+        strict_router.assess(
+            atom,
+            [CandidateForRouting(p_full, high_sup, relevance_score=0.85, numerical_status="NO_NUMERICAL_ASSERTION")],
+            claim_complexity=ClaimComplexity.SIMPLE,
+            claim_types={ClaimType.FACTUAL},
+        ).needs_adjudication
+        is True
+    )

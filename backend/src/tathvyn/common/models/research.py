@@ -36,6 +36,8 @@ class BudgetConsumption(BaseModel):
     search_queries_used: int = 0
     documents_fetched: int = 0
     llm_tokens_used: int = 0
+    passage_tokens_used: int = 0
+    local_tokens_used: int = 0
     elapsed_seconds: float = 0.0
     estimated_cost_usd: Decimal = Decimal("0.00")
 

@@ -166,6 +166,10 @@ class EvidenceAssessmentEngine:
             (passages_by_id[UUID(item.passage_id)].text, atomic_claim.text)
             for item in reranked_items
         ]
+        if budget is not None and pairs:
+            budget.record_local_tokens(
+                sum(len(p_txt.split()) + len(c_txt.split()) for p_txt, c_txt in pairs)
+            )
         stances = await self.nli_model.predict_batch(pairs)
 
         # Precompute symbolic constraints and route risky/high-relevance batches

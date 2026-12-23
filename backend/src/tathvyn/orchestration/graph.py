@@ -477,6 +477,9 @@ class ResearchGraphRunner:
                     docs_by_id[doc.document_id] = doc
                     for p in passages:
                         if p.passage_id not in passages_by_id:
+                            # Keep retrieved passage storage bounded without exhausting LLM allowance
+                            if not budget.can_ingest_passage_tokens(new_tokens + p.token_count):
+                                continue
                             new_tokens += p.token_count
                         passages_by_id[p.passage_id] = p
 
@@ -491,7 +494,7 @@ class ResearchGraphRunner:
 
             # C. Concurrent Assessment Node: Evaluate all atomic claims concurrently
             all_passages = list(passages_by_id.values())
-            budget.record_tokens(new_tokens)
+            budget.record_passage_tokens(new_tokens)
             eval_top_k = 5 if depth == ResearchDepth.FAST else (8 if depth == ResearchDepth.DEEP else 6)
             claim_types_set = {claim.primary_type, *claim.secondary_types}
             assessment_tasks = [
@@ -733,6 +736,8 @@ class ResearchGraphRunner:
             search_queries_used=budget.queries_consumed,
             documents_fetched=len(docs_by_id),
             llm_tokens_used=budget.tokens_consumed,
+            passage_tokens_used=budget.passage_tokens_consumed,
+            local_tokens_used=budget.local_tokens_consumed,
             elapsed_seconds=round(budget.elapsed_seconds, 3),
             estimated_cost_usd=Decimal(str(round(budget.total_effective_usd, 6))),
         )

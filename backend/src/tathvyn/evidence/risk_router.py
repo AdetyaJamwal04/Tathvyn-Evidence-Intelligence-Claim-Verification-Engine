@@ -9,6 +9,7 @@ matches and symmetrically verifying both support and contradiction candidates.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from enum import StrEnum
 
 from tathvyn.common.enums import (
     ClaimComplexity,
@@ -40,11 +41,24 @@ class RiskRoutingDecision:
     reasons: list[str] = field(default_factory=list)
 
 
+class RoutingMode(StrEnum):
+    """Controlled routing configurations for deterministic RiskRouter execution & ablations."""
+
+    STRICT_HYBRID = "STRICT_HYBRID"
+    NLI_ONLY = "NLI_ONLY"
+    GEMINI_ALL_NO_LOCAL_NLI = "GEMINI_ALL_NO_LOCAL_NLI"
+    SELECTIVE_HYBRID = "SELECTIVE_HYBRID"
+
+
 class RiskRouter:
     """Zero-LLM deterministic router gating GeminiEvidenceAdjudicator invocations."""
 
     HIGH_RELEVANCE_RESCUE_THRESHOLD = 0.35
     MARGIN_UNCERTAINTY_THRESHOLD = 0.25
+    SELECTIVE_LOCAL_CONFIDENCE_THRESHOLD = 0.92
+
+    def __init__(self, mode: RoutingMode = RoutingMode.STRICT_HYBRID) -> None:
+        self.mode = mode
 
     def assess(
         self,
@@ -57,19 +71,44 @@ class RiskRouter:
         if not candidates:
             return RiskRoutingDecision(needs_adjudication=False, reasons=[])
 
+        if self.mode == RoutingMode.NLI_ONLY:
+            return RiskRoutingDecision(needs_adjudication=False, reasons=["ablation_nli_only"])
+
+        if self.mode == RoutingMode.GEMINI_ALL_NO_LOCAL_NLI:
+            return RiskRoutingDecision(
+                needs_adjudication=True,
+                reasons=["ablation_gemini_all_no_local_nli"],
+            )
+
         reasons: list[str] = []
         types_set = claim_types or set()
 
         for cand in candidates:
             rel = cand.stance.relationship
+            is_non_neutral = rel in (
+                EvidenceRelationship.SUPPORTS,
+                EvidenceRelationship.PARTIALLY_SUPPORTS,
+                EvidenceRelationship.CONTRADICTS,
+                EvidenceRelationship.PARTIALLY_CONTRADICTS,
+            )
+            high_local_conf = (
+                self.mode == RoutingMode.SELECTIVE_HYBRID
+                and is_non_neutral
+                and cand.passage.origin == PassageOrigin.FULL_TEXT_EXTRACT
+                and not cand.stance.truncated
+                and cand.stance.inference_mode != "UNAVAILABLE"
+                and max(cand.stance.entailment_prob, cand.stance.contradiction_prob)
+                >= self.SELECTIVE_LOCAL_CONFIDENCE_THRESHOLD
+                and cand.numerical_status in ("VALID", "NO_NUMERICAL_ASSERTION", "UNCHECKED")
+                and cand.temporal_status != "TEMPORAL_DISCREPANCY"
+                and not atomic_claim.is_causal
+                and atomic_claim.modality == "ASSERTED"
+                and not bool(types_set & {ClaimType.ATTRIBUTION, ClaimType.CAUSAL, ClaimType.COMPARATIVE})
+            )
             # 1. Symmetric non-neutral screening: every candidate support or refutation needs semantic check
             if (
-                rel in (
-                    EvidenceRelationship.SUPPORTS,
-                    EvidenceRelationship.PARTIALLY_SUPPORTS,
-                    EvidenceRelationship.CONTRADICTS,
-                    EvidenceRelationship.PARTIALLY_CONTRADICTS,
-                )
+                is_non_neutral
+                and not high_local_conf
                 and "non_neutral_stance_verification" not in reasons
             ):
                 reasons.append("non_neutral_stance_verification")
@@ -120,7 +159,8 @@ class RiskRouter:
             ClaimType.LEGAL,
         }
         if (
-            max_rel >= 0.25
+            self.mode != RoutingMode.SELECTIVE_HYBRID
+            and max_rel >= 0.25
             and (
                 atomic_claim.is_causal
                 or atomic_claim.modality != "ASSERTED"

@@ -93,9 +93,18 @@ def _infer_unit_kind(curr_pre: str, unit_post: str) -> str:
     return "SCALAR"
 
 
-def _extract_quantities(text: str) -> list[_QuantityMention]:
+_NEGATED_EVIDENCE_VALUE_RE = re.compile(
+    r"\b(?:well\s+below|far\s+below|well\s+under|below|less\s+than|under|fewer\s+than|short\s+of|nowhere\s+near|rather\s+than|instead\s+of|not\s+(?:at|above|over|reaching|exceeding))\s+"
+    r"[$₹€£]?\s*\d+(?:[.,]\d+)?(?:\s*(?:%|per\s*cent|percent|crores?|lakhs?|trillions?|billions?|millions?|thousands?|bn|mn|tn|[kKmMbBtT]))?",
+    re.I,
+)
+
+
+def _extract_quantities(text: str, ignore_negated: bool = False) -> list[_QuantityMention]:
     """Extract unit-typed, metric-context-bound quantities while ignoring years and version IDs."""
     cleaned = _VERSION_PHRASE_RE.sub(" ", text)
+    if ignore_negated:
+        cleaned = _NEGATED_EVIDENCE_VALUE_RE.sub(" ", cleaned)
     cleaned = re.sub(r"[A-Za-z]+-[0-9A-Za-z]+|[0-9]+-[A-Za-z]+", " ", cleaned)
     cleaned = re.sub(r"\b[A-Za-z]+\d+[A-Za-z0-9]*\b", " ", cleaned)
 
@@ -151,7 +160,7 @@ def validate_numerical_consistency(
 ) -> NumericalValidationResult:
     """Validate whether claim quantities align by unit kind and local metric context."""
     c_mentions = _extract_quantities(claim_text)
-    e_mentions = _extract_quantities(evidence_text)
+    e_mentions = _extract_quantities(evidence_text, ignore_negated=True)
 
     c_nums = [m.value for m in c_mentions]
     e_nums = [m.value for m in e_mentions]

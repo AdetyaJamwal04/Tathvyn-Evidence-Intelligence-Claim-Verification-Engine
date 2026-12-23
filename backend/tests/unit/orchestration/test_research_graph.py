@@ -672,3 +672,117 @@ async def test_budget_reserves_mandatory_counterevidence_for_multi_atom_claim(
 
     counter_queries = [q for q in spy.queries if "fact check" in q.lower() or "debunk" in q.lower()]
     assert len(counter_queries) >= 2
+
+
+@pytest.mark.asyncio
+async def test_fast_mode_heavy_document_retrieval_does_not_starve_adjudication() -> None:
+    """Reproduces the 11-doc FAST retrieval failure (>16k passage tokens) cleanly without LLM starvation."""
+    import re
+    from typing import TypeVar
+
+    from pydantic import BaseModel
+
+    from tathvyn.evidence.adjudicator import (
+        AlignmentState,
+        BatchAdjudicationResponse,
+        GeminiEvidenceAdjudicator,
+        PassageAdjudication,
+    )
+    from tathvyn.models.llm import BaseLLMClient
+
+    _T = TypeVar("_T", bound=BaseModel)
+
+    class _CountingReplayLLM(BaseLLMClient):
+        def __init__(self) -> None:
+            self.calls = 0
+
+        async def generate_text(
+            self, prompt: str, system_instruction: str | None = None, temperature: float = 0.0
+        ) -> str:
+            return ""
+
+        async def generate_structured(
+            self,
+            prompt: str,
+            response_schema: type[_T],
+            system_instruction: str | None = None,
+            temperature: float = 0.0,
+        ) -> _T:
+            self.calls += 1
+            pids = re.findall(r"passage_id=([0-9a-f-]{36})", prompt)
+            judgments = [
+                PassageAdjudication(
+                    passage_id=pid,
+                    relationship=EvidenceRelationship.SUPPORTS,
+                    cited_quote="NASA launched the Europa Clipper spacecraft in October 2024",
+                    svo_role_match=AlignmentState.ALIGNED,
+                    attribution_only=False,
+                    modality_match=AlignmentState.ALIGNED,
+                    negation_aligned=AlignmentState.ALIGNED,
+                    temporal_aligned=AlignmentState.ALIGNED,
+                    numerical_aligned=AlignmentState.ALIGNED,
+                    causal_supported=AlignmentState.ALIGNED,
+                    rationale="Primary agency mission log confirms launch.",
+                )
+                for pid in pids
+            ]
+            return response_schema.model_validate(
+                BatchAdjudicationResponse(judgments=judgments).model_dump()
+            )
+
+    class _HeavyNasaSearch(SearchProvider):
+        @property
+        def provider_name(self) -> str:
+            return "heavy_nasa_search"
+
+        async def search(
+            self, query: str, max_results: int = 5, domain_filter: list[str] | None = None
+        ) -> SearchResponse:
+            results = [
+                SearchResultItem(
+                    url=f"https://www.nasa.gov/missions/europa-clipper/doc-{idx}",
+                    title=f"NASA Europa Clipper Mission Brief {idx}",
+                    snippet="NASA launched the Europa Clipper spacecraft in October 2024.",
+                    provider_score=0.95 - idx * 0.01,
+                )
+                for idx in range(11)
+            ]
+            return SearchResponse(
+                query=query,
+                provider_name=self.provider_name,
+                results=results,
+                latency_ms=1,
+                raw_results_count=11,
+            )
+
+    # Each of 11 docs has ~2,100 words (>20k total passage tokens > FAST max_tokens=16,000)
+    heavy_body = " ".join(
+        [
+            "NASA launched the Europa Clipper spacecraft in October 2024 aboard a Falcon Heavy rocket mission telemetry log."
+        ]
+        * 140
+    )
+    fetch_mock = MockDocumentFetcher(default_template=heavy_body)
+    llm_stub = _CountingReplayLLM()
+    adjudicator = GeminiEvidenceAdjudicator(llm_client=llm_stub)
+    ev_engine = EvidenceAssessmentEngine(
+        reranker=MockRerankerModel(),
+        nli_model=MockNLIModel(),
+        adjudicator=adjudicator,
+    )
+    runner = ResearchGraphRunner(
+        search_provider=_HeavyNasaSearch(),
+        document_fetcher=fetch_mock,
+        evidence_engine=ev_engine,
+    )
+
+    decision, state = await runner.execute_research(
+        claim_text="NASA launched the Europa Clipper spacecraft in October 2024.",
+        depth=ResearchDepth.FAST,
+    )
+
+    assert llm_stub.calls >= 1
+    assert decision.stop_reason != "ADJUDICATION_UNAVAILABLE"
+    assert state.budget_consumed.passage_tokens_used > 16_000
+    assert state.budget_consumed.llm_tokens_used < 16_000
+    assert decision.verdict == InternalVerdict.SUPPORTED

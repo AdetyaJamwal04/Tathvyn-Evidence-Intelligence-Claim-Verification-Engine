@@ -35,6 +35,34 @@ _QUANT_CLAIM_RE = re.compile(
     r"\b(?:\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|billion|trillion|percent|all|every|most|none|half|majority)\b",
     re.I,
 )
+_DESIGNATOR_NUM_RE = re.compile(
+    r"\b(?:point|apollo|mission|article|section|phase|stage|tier|version|model|mark|type|class|level|district|ward|zone|area|sector)\s+\d+\b",
+    re.I,
+)
+_IDIOMATIC_ONE_RE = re.compile(
+    r"\bone\s+(?:small|giant|big|of\s+the|step|way|day|time|man|person|side|thing)\b",
+    re.I,
+)
+_TEMPORAL_CONSTRAINT_RE = re.compile(
+    r"\b(?:in|during|since|after|before|by|until|from)\s+(?:\d{4}|(?:january|february|march|april|may|june|july|august|september|october|november|december))\b"
+    r"|\b(?:currently|as\s+of\s+(?:today|now|\d{4})|at\s+present|presently|this\s+year|last\s+year)\b",
+    re.I,
+)
+
+
+def _has_quantitative_assertion(claim_text: str) -> bool:
+    """Return True if claim_text asserts a measurable quantity beyond years, IDs, or idioms."""
+    cleaned = re.sub(r"[A-Za-z]+-[0-9A-Za-z]+|[0-9]+-[A-Za-z]+", " ", claim_text)
+    cleaned = re.sub(r"\b[A-Za-z]+\d+[A-Za-z0-9]*\b", " ", cleaned)
+    cleaned = _DESIGNATOR_NUM_RE.sub(" ", cleaned)
+    cleaned = re.sub(r"\b(?:1[89]\d{2}|20\d{2})\b", " ", cleaned)
+    cleaned = _IDIOMATIC_ONE_RE.sub(" ", cleaned)
+    return bool(_QUANT_CLAIM_RE.search(cleaned))
+
+
+def _has_explicit_temporal_constraint(claim_text: str) -> bool:
+    """Return True only when claim_text binds an explicit date, year, or recency anchor."""
+    return bool(_TEMPORAL_CONSTRAINT_RE.search(claim_text))
 
 
 class AdjudicationStatus(StrEnum):
@@ -164,7 +192,7 @@ class GeminiEvidenceAdjudicator:
                 raw.negation_aligned,
                 raw.temporal_aligned,
             ]
-            if _QUANT_CLAIM_RE.search(atomic_claim.text):
+            if _has_quantitative_assertion(atomic_claim.text):
                 required_aligned.append(raw.numerical_aligned)
             if atomic_claim.is_causal:
                 required_aligned.append(raw.causal_supported)
@@ -181,7 +209,10 @@ class GeminiEvidenceAdjudicator:
         # Symmetric refutation validation: CONTRADICTS requires aligned entity/SVO & time identity
         if rel in (EvidenceRelationship.CONTRADICTS, EvidenceRelationship.PARTIALLY_CONTRADICTS) and (
             raw.svo_role_match != AlignmentState.ALIGNED
-            or (raw.temporal_aligned == AlignmentState.UNKNOWN and "in " in atomic_claim.text.lower())
+            or (
+                raw.temporal_aligned == AlignmentState.UNKNOWN
+                and _has_explicit_temporal_constraint(atomic_claim.text)
+            )
         ):
             clamped = raw.model_copy(update={"relationship": EvidenceRelationship.NEUTRAL})
             return clamped, True

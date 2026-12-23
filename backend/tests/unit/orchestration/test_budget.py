@@ -109,3 +109,54 @@ def test_enforce_limits_strict_1x_cap_and_settlement() -> None:
     tracker.record_query(4)
     with pytest.raises(BudgetExhaustedError):
         tracker.enforce_limits()
+
+
+def test_passage_and_local_tokens_do_not_starve_hosted_llm_allowance() -> None:
+    """Ingesting >max_tokens of web passages must not block hosted LLM reservation headroom."""
+    tracker = BudgetTracker(depth=ResearchDepth.FAST)
+    assert tracker.limits.max_tokens == 16_000
+    assert tracker.limits.max_passage_tokens == 40_000
+
+    # Simulate 11 web docs totaling 18,500 passage tokens (> FAST max_tokens=16,000)
+    assert tracker.can_ingest_passage_tokens(18_500) is True
+    tracker.record_passage_tokens(18_500)
+    tracker.record_local_tokens(2_400)
+
+    # Hosted LLM pool remains untouched and still allows reserving ~2,500 tokens
+    assert tracker.tokens_consumed == 0
+    res_id = tracker.try_reserve(
+        llm_calls=1,
+        estimated_tokens=2_500,
+        estimated_usd=0.004,
+        provider="gemini_adjudicator",
+        kind="adjudicate_batch",
+    )
+    assert res_id is not None
+    tracker.settle_reservation(res_id, actual_tokens=2_100, actual_usd=0.003)
+    assert tracker.tokens_consumed == 2_100
+    assert tracker.passage_tokens_consumed == 18_500
+    assert tracker.local_tokens_consumed == 2_400
+    tracker.enforce_limits()
+
+
+def test_enforce_limits_raises_on_passage_and_local_token_overruns() -> None:
+    """Separate passage and local token hard caps trigger their own BudgetUnit errors."""
+    limits = BudgetLimits(
+        max_queries=5,
+        max_iterations=0,
+        max_tokens=16_000,
+        max_latency_seconds=10.0,
+        max_passage_tokens=500,
+        max_local_tokens=300,
+    )
+    t1 = BudgetTracker(custom_limits=limits)
+    t1.record_passage_tokens(600)
+    with pytest.raises(BudgetExhaustedError) as exc1:
+        t1.enforce_limits()
+    assert exc1.value.details["resource_type"] == BudgetUnit.PASSAGE_TOKENS.value
+
+    t2 = BudgetTracker(custom_limits=limits)
+    t2.record_local_tokens(400)
+    with pytest.raises(BudgetExhaustedError) as exc2:
+        t2.enforce_limits()
+    assert exc2.value.details["resource_type"] == BudgetUnit.LOCAL_TOKENS.value
