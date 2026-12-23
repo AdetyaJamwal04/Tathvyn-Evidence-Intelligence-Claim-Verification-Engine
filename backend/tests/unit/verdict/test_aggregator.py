@@ -93,3 +93,29 @@ def test_disjunction_truncation_and_operational_abstention_semantics() -> None:
         stop_reason_override="ADJUDICATION_UNAVAILABLE",
     )
     assert adj_unavail_res.internal_verdict == InternalVerdict.INSUFFICIENT_EVIDENCE
+
+
+def test_conflicted_without_affirmative_support_never_emits_partially_supported() -> None:
+    """Single-atom CONFLICTED without affirmative support or multi-atom CONFLICTED-only must abstain."""
+    aggregator = ParentVerdictAggregator()
+    ac1 = AtomicClaim(claim_id=uuid4(), text="Compound proposition part A.", materiality=Materiality.CRITICAL)
+    ac2 = AtomicClaim(claim_id=uuid4(), text="Compound proposition part B.", materiality=Materiality.MATERIAL)
+
+    single_no_sup = aggregator.aggregate_verdicts(
+        [(ac1, AtomicClaimVerdict.CONFLICTED)],
+        has_affirmative_support=False,
+    )
+    assert single_no_sup.internal_verdict == InternalVerdict.INSUFFICIENT_EVIDENCE
+    assert single_no_sup.framing_concerns is True
+
+    single_with_sup = aggregator.aggregate_verdicts(
+        [(ac1, AtomicClaimVerdict.CONFLICTED)],
+        has_affirmative_support=True,
+    )
+    assert single_with_sup.internal_verdict == InternalVerdict.PARTIALLY_SUPPORTED
+
+    multi_conflicted_only = aggregator.aggregate_verdicts(
+        [(ac1, AtomicClaimVerdict.CONFLICTED), (ac2, AtomicClaimVerdict.INSUFFICIENT)],
+        has_affirmative_support=False,
+    )
+    assert multi_conflicted_only.internal_verdict == InternalVerdict.INSUFFICIENT_EVIDENCE

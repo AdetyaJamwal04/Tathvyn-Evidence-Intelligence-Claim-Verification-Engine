@@ -40,3 +40,13 @@ The following components remain **explicitly deferred** until product traffic ju
 - **F32 (Dedicated Distributed Worker Fleet):** Embedded `BackgroundTasks` handles async jobs inside single-container Cloud Run.
 - **F06 (Learned RL / EIG Search Planner):** Deterministic priority controller (`RESOLVE_CONFLICT -> SEARCH_CONTRADICTION -> SEARCH_PRIMARY -> REFINE_SEARCH -> TERMINATE`) satisfies all epistemic obligations predictably at `$0` planning overhead.
 - **F02 (GPU / Larger NLI Models such as `deberta-v3-large-mnli`):** Excluded from `2 GiB` CPU containers; replaced by `nli-distilroberta-base` + `gemini-3.5-flash-lite` hybrid adjudication.
+
+## 4. Revised Depth Budget Profiles (`FAST` vs `STANDARD`)
+
+| Depth Profile | `max_queries` | `max_iterations` | `max_tokens` | `max_latency_seconds` | `max_llm_calls` | `max_usd` | Operational Role |
+|---|---:|---:|---:|---:|---:|---:|---|
+| **`FAST`** (revised) | **`5`** (was `3`) | `0` | `16,000` | `20.0s` | **`4`** (was `2`) | **`$0.025`** (was `$0.016`) | Single-pass evidence acquisition + mandatory counterevidence/primary obligations (`eval_top_k=5`); no post-Pass-1 iterative refinement. |
+| **`STANDARD`** | `6` | `2` | `32,000` | `35.0s` | `5` | `$0.035` | Multi-pass adaptive verification allowing up to 2 follow-up `RESOLVE_CONFLICT` / `REFINE_SEARCH` iterations (`eval_top_k=6`) and 2x token ceiling. |
+| **`DEEP`** | `10` | `3` | `60,000` | `60.0s` | `8` | `$0.055` | Extended multi-iteration audit for complex multi-clause disputes (`eval_top_k=8`). |
+
+**Justification for `FAST` Budget Increase:** When a `FAST`-mode claim decomposes into 2 atomic propositions, each atom requires 1 initial search query + 1 mandatory counterevidence query (plus optional primary-source escalation). Capping `FAST` at `3` queries / `2` LLM calls left Atom 2's mandatory obligations `BLOCKED_BY_BUDGET` (`VF-BM-025`, `VF-BM-038`), causing false `BUDGET_EXHAUSTED` abstentions despite sufficient retrieved evidence. Raising `FAST` to `5` queries / `4` LLM calls / `$0.025` preserves zero refinement loops (`max_iterations=0`) while preventing 2-atom starvation.

@@ -109,7 +109,7 @@ class AtomicClaimVerdictEvaluator:
                 rationale=f"Cluster-saturated supporting mass ({w_sup:.2f}) corroborates proposition.",
             )
 
-        # Evidence explicitly marked PARTIALLY_CONTRADICTS / mixed partial signals reflects partial truth
+        # Partial contradiction preserves partial truth ONLY when affirmative supporting evidence exists
         has_partial_con = any(
             e.relationship == EvidenceRelationship.PARTIALLY_CONTRADICTS
             for e in evidence_state.contradicting_evidence
@@ -119,13 +119,23 @@ class AtomicClaimVerdictEvaluator:
             for e in evidence_state.contradicting_evidence
         )
         if con_qualified and has_partial_con and not has_full_con and w_con >= _DEFINITIVE_WEIGHT_THRESHOLD:
+            if sup_qualified and w_sup >= 0.20:
+                return AtomicVerdictEvaluation(
+                    verdict=AtomicClaimVerdict.CONFLICTED,
+                    support_weight=round(w_sup, 4),
+                    contradiction_weight=round(w_con, 4),
+                    confidence=0.65,
+                    rationale=(
+                        f"Mixed partial truth corroborated by affirmative support ({w_sup:.2f}) alongside partial contradiction ({w_con:.2f})."
+                    ),
+                )
             return AtomicVerdictEvaluation(
-                verdict=AtomicClaimVerdict.CONFLICTED,
+                verdict=AtomicClaimVerdict.INSUFFICIENT,
                 support_weight=round(w_sup, 4),
                 contradiction_weight=round(w_con, 4),
-                confidence=0.65,
+                confidence=0.30,
                 rationale=(
-                    f"Evidence explicitly partially contradicts/supports clauses (partial_con={w_con:.2f}, sup={w_sup:.2f})."
+                    f"Partial contradiction ({w_con:.2f}) lacks affirmative full-text supporting evidence (sup={w_sup:.2f}); cannot assert PARTIALLY_SUPPORTED."
                 ),
             )
 

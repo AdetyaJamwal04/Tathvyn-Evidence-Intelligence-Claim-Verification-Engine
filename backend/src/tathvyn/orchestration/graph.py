@@ -611,6 +611,12 @@ class ResearchGraphRunner:
         else:
             preliminary_abstention = None
 
+        has_affirmative_support = any(
+            e.passage_origin == PassageOrigin.FULL_TEXT_EXTRACT and e.source_quality_score >= 0.45
+            for st in latest_evidence_states.values()
+            for e in st.supporting_evidence
+        )
+
         agg_result = self.aggregator.aggregate_verdicts(
             atomic_evaluations=atomic_evaluations,
             claim_verifiability=claim.verifiability,
@@ -618,6 +624,7 @@ class ResearchGraphRunner:
             logical_operator=claim.logical_operator,
             decomposition_truncated=claim.decomposition_truncated,
             stop_reason_override=preliminary_abstention,
+            has_affirmative_support=has_affirmative_support,
         )
 
         suff_result = calculate_evidence_sufficiency(

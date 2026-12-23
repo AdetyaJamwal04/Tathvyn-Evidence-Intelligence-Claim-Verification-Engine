@@ -45,6 +45,7 @@ class ParentVerdictAggregator:
         logical_operator: LogicalOperator = LogicalOperator.SINGLE,
         decomposition_truncated: bool = False,
         stop_reason_override: str | None = None,
+        has_affirmative_support: bool | None = None,
     ) -> ParentAggregationResult:
         """Aggregate atomic claim truth states into a canonical parent verdict."""
         if claim_verifiability == ClaimVerifiability.UNVERIFIABLE:
@@ -92,7 +93,11 @@ class ParentVerdictAggregator:
             elif verdict == AtomicClaimVerdict.UNVERIFIABLE:
                 iv = InternalVerdict.UNVERIFIABLE
             elif verdict == AtomicClaimVerdict.CONFLICTED:
-                iv = InternalVerdict.PARTIALLY_SUPPORTED
+                # Never emit PARTIALLY_SUPPORTED without affirmative evidence supporting a material proposition
+                if has_affirmative_support is False:
+                    iv = InternalVerdict.INSUFFICIENT_EVIDENCE
+                else:
+                    iv = InternalVerdict.PARTIALLY_SUPPORTED
             else:
                 iv = InternalVerdict.INSUFFICIENT_EVIDENCE
 

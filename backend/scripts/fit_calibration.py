@@ -6,6 +6,7 @@ and ECE for SELECTED_VERDICT_CORRECTNESS on the independent 18-claim calibration
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 import math
@@ -15,6 +16,7 @@ from uuid import UUID
 from tathvyn.common.enums import ResearchDepth
 from tathvyn.common.models.claim import AtomicClaim
 from tathvyn.common.models.source import Document, Passage
+from tathvyn.evaluation.budget_ledger import SharedEvaluationBudgetLedger
 from tathvyn.evaluation.metrics import calculate_expected_calibration_error
 from tathvyn.evaluation.runner import BenchmarkRunner
 from tathvyn.evidence.adjudicator import (
@@ -68,27 +70,51 @@ _OUT_FILE = _ROOT / "src" / "tathvyn" / "verdict" / "calibration_params_v1.json"
 
 
 async def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--live", action="store_true", help="Fit using real Gemini hybrid inference under shared $0.15 ledger.")
+    parser.add_argument("--max-usd", type=float, default=0.15)
+    args = parser.parse_args()
+
     _OUT_FILE.unlink(missing_ok=True)
     runner = BenchmarkRunner()
-    runner._shared_evidence_engine = EvidenceAssessmentEngine(
-        reranker=BGERerankerModel(),
-        nli_model=DeBERTaNLIModel(),
-        adjudicator=_OfflineFitAdjudicator(),
-    )
+    restore_guards = None
+    ledger: SharedEvaluationBudgetLedger | None = None
+    if args.live:
+        ledger_file = _ROOT.parent / "project_audit" / "eval_budget_ledger_authorized.json"
+        ledger = SharedEvaluationBudgetLedger(
+            max_authorized_usd=args.max_usd,
+            ledger_path=ledger_file,
+            run_label="cal18_calibration_refit",
+        )
+        restore_guards = ledger.install_provider_guards()
+        runner._shared_evidence_engine = EvidenceAssessmentEngine(
+            reranker=BGERerankerModel(),
+            nli_model=DeBERTaNLIModel(),
+        )
+    else:
+        runner._shared_evidence_engine = EvidenceAssessmentEngine(
+            reranker=BGERerankerModel(),
+            nli_model=DeBERTaNLIModel(),
+            adjudicator=_OfflineFitAdjudicator(),
+        )
 
     with open(_CAL_FILE, encoding="utf-8") as f:
         claims = json.load(f)
 
     records: list[tuple[float, float, bool, str]] = []
-    for item in claims:
-        engine = runner._build_pipeline_for_claim(item)
-        raw_text = item.get("raw_text") or item.get("claim", "")
-        expected = item["expected_verdict"]
-        decision, _ = await engine.verify(raw_text, depth=ResearchDepth.FAST)
-        is_correct = decision.verdict.value == expected
-        records.append(
-            (decision.confidence, decision.evidence_sufficiency, is_correct, decision.verdict.value)
-        )
+    try:
+        for item in claims:
+            engine = runner._build_pipeline_for_claim(item)
+            raw_text = item.get("raw_text") or item.get("claim", "")
+            expected = item["expected_verdict"]
+            decision, _ = await engine.verify(raw_text, depth=ResearchDepth.FAST)
+            is_correct = decision.verdict.value == expected
+            records.append(
+                (decision.confidence, decision.evidence_sufficiency, is_correct, decision.verdict.value)
+            )
+    finally:
+        if restore_guards is not None:
+            restore_guards()
 
     y_corr_bool = [r[2] for r in records]
     y_corr = [1.0 if r[2] else 0.0 for r in records]
@@ -132,7 +158,7 @@ async def main() -> None:
                 best_brier = brier
 
     artifact = CalibrationParameters(
-        calibration_version="v1-cal18",
+        calibration_version="v1-cal18-hybrid" if args.live else "v1-cal18",
         confidence_target="SELECTED_VERDICT_CORRECTNESS",
         fitted_on="tests/benchmarks/data/calibration_split_v1.json",
         n_calibration_samples=len(records),
@@ -148,10 +174,12 @@ async def main() -> None:
 
     accuracy = sum(1 for r in records if r[2]) / len(records)
     print(
-        f"CAL18 samples={len(records)} acc={accuracy:.4f} "
+        f"CAL18 live={args.live} samples={len(records)} acc={accuracy:.4f} "
         f"base_brier={base_brier:.4f} base_ece={base_ece:.4f} -> "
         f"fitted={best_params} fitted_brier={best_brier:.4f} fitted_ece={best_ece:.4f}"
     )
+    if ledger is not None:
+        print("LEDGER_SUMMARY:", json.dumps(ledger.summary(), indent=2))
 
 
 if __name__ == "__main__":

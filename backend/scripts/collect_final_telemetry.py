@@ -10,7 +10,7 @@ import statistics
 import time
 from collections import Counter
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -21,6 +21,7 @@ from tathvyn.common.config import get_settings
 from tathvyn.common.enums import InternalVerdict, ResearchDepth
 from tathvyn.common.models.claim import AtomicClaim
 from tathvyn.common.models.source import Document, Passage
+from tathvyn.evaluation.budget_ledger import SharedEvaluationBudgetLedger
 from tathvyn.evaluation.runner import BenchmarkRunner
 from tathvyn.evidence.adjudicator import (
     AdjudicationBatchResult,
@@ -138,6 +139,7 @@ class _TelemetryCollector:
         self.prompt_tokens = 0
         self.output_tokens = 0
         self.tavily_calls = 0
+        self.suff_rejections: Counter[str] = Counter()
 
 
 class _InstrumentedRiskRouter(RiskRouter):
@@ -219,8 +221,22 @@ def _install_provider_spies(stats: _TelemetryCollector) -> Any:
         stats.tavily_calls += 1
         return await orig_tavily_search(self, query=query, max_results=max_results, domain_filter=domain_filter)
 
-    GeminiLLMClient.generate_structured = wrapped_gen_struct  # type: ignore[method-assign]
-    TavilySearchProvider.search = wrapped_tavily_search  # type: ignore[method-assign]
+    cast(Any, GeminiLLMClient).generate_structured = wrapped_gen_struct
+    cast(Any, TavilySearchProvider).search = wrapped_tavily_search
+
+    import tathvyn.orchestration.graph as graph_mod
+
+    g_mod: Any = graph_mod
+    orig_suff = g_mod.calculate_evidence_sufficiency
+
+    def wrapped_suff(*args: Any, **kwargs: Any) -> Any:
+        res = orig_suff(*args, **kwargs)
+        if not res.is_sufficient:
+            for r in getattr(res, "rejection_reasons", ()):
+                stats.suff_rejections[r] += 1
+        return res
+
+    g_mod.calculate_evidence_sufficiency = wrapped_suff
     return orig_gen_struct, orig_tavily_search
 
 
@@ -364,6 +380,7 @@ async def eval_split(
             "adj_batches_succeeded": adj_batches_ok,
             "adj_passages_adjudicated": stats.adj_passages,
             "verifiable_claim_accuracy_with_adjudication": adj_claim_acc,
+            "sufficiency_rejection_reasons": dict(stats.suff_rejections),
         },
         "provider_usage": {
             "gemini_calls": stats.gemini_calls,
@@ -416,100 +433,135 @@ async def main() -> None:
     total_cold = round(time.perf_counter() - t0, 3)
     rss_warm, peak_warm = get_rss_mb()
 
+    parser = __import__("argparse").ArgumentParser()
+    parser.add_argument("--allow-live", action="store_true", help="Authorize billable Gemini/Tavily API calls.")
+    parser.add_argument("--include-holdout-v2", action="store_true", help="Execute frozen adversarial_holdout_v2.json once.")
+    parser.add_argument("--max-usd", type=float, default=0.15)
+    args = parser.parse_args()
+    allow_live = bool(args.allow_live)
+    include_h2 = bool(args.include_holdout_v2)
+
     stats = _TelemetryCollector()
     _install_provider_spies(stats)
 
-    # 1. NLI-Only Baseline on identical evidence across all 4 splits (local stance only, zero Gemini calls)
-    nli_router = _InstrumentedRiskRouter(stats)
-    nli_adj = _PassthroughLocalNLIAdjudicator()
-    nli_engine = EvidenceAssessmentEngine(
-        reranker=reranker,
-        nli_model=nli,
-        embedding_model=emb,
-        risk_router=nli_router,
-        adjudicator=nli_adj,
-    )
-    nli_only_splits = [
-        await eval_split("SEED50_NLI_ONLY", _DATA / "benchmark_seed_v1.json", nli_engine, stats),
-        await eval_split("CAL18_NLI_ONLY", _DATA / "calibration_split_v1.json", nli_engine, stats),
-        await eval_split(
-            "ADV12_NLI_ONLY",
-            _DATA / "adversarial_baseline_v1.json",
-            nli_engine,
-            stats,
-            is_adversarial=True,
-            include_cases=True,
-        ),
-    ]
-
-    parser = __import__("argparse").ArgumentParser()
-    parser.add_argument("--allow-live", action="store_true", help="Authorize billable Gemini/Tavily API calls.")
-    args = parser.parse_args()
-    allow_live = bool(args.allow_live)
-
-    # 2. Real Hybrid Inference Engine (only when --allow-live is explicitly approved)
-    hybrid_splits: list[dict[str, Any]] = []
+    ledger: SharedEvaluationBudgetLedger | None = None
+    restore_ledger = None
     if allow_live:
-        hybrid_router = _InstrumentedRiskRouter(stats)
-        hybrid_adj = _InstrumentedAdjudicator(stats)
-        hybrid_engine = EvidenceAssessmentEngine(
+        ledger_file = _ROOT.parent / "project_audit" / "eval_budget_ledger_authorized.json"
+        ledger = SharedEvaluationBudgetLedger(
+            max_authorized_usd=args.max_usd,
+            ledger_path=ledger_file,
+            run_label="post_remediation_live_eval",
+        )
+        restore_ledger = ledger.install_provider_guards()
+
+    try:
+        # 1. NLI-Only Baseline on identical evidence
+        nli_router = _InstrumentedRiskRouter(stats)
+        nli_adj = _PassthroughLocalNLIAdjudicator()
+        nli_engine = EvidenceAssessmentEngine(
             reranker=reranker,
             nli_model=nli,
             embedding_model=emb,
-            risk_router=hybrid_router,
-            adjudicator=hybrid_adj,
+            risk_router=nli_router,
+            adjudicator=nli_adj,
         )
-        hybrid_splits = [
-            await eval_split("SEED50_HYBRID", _DATA / "benchmark_seed_v1.json", hybrid_engine, stats),
-            await eval_split("CAL18_HYBRID", _DATA / "calibration_split_v1.json", hybrid_engine, stats),
+        nli_only_splits = [
+            await eval_split("SEED50_NLI_ONLY", _DATA / "benchmark_seed_v1.json", nli_engine, stats),
+            await eval_split("CAL18_NLI_ONLY", _DATA / "calibration_split_v1.json", nli_engine, stats),
             await eval_split(
-                "ADV12_HYBRID",
+                "ADV12_NLI_ONLY",
                 _DATA / "adversarial_baseline_v1.json",
-                hybrid_engine,
+                nli_engine,
                 stats,
                 is_adversarial=True,
                 include_cases=True,
             ),
         ]
-
-    # 3. 4x Concurrency Telemetry (local engine with real NLI)
-    svc = VerificationApplicationService()
-    graph_engine = AdaptiveResearchEngine(
-        search_provider=MockSearchProvider(),
-        document_fetcher=MockDocumentFetcher(
-            custom_content_by_url={
-                "https://example.org/article/1": "Official record confirms Venus is the hottest planet in the solar system.",
-                "https://example.net/article/2": "Planetary telemetry establishes dense CO2 atmosphere makes Venus hottest.",
-            },
-            default_template="Venus has the highest surface temperature among solar system planets.",
-        ),
-        evidence_engine=nli_engine,
-    )
-    cache = CacheManager(use_redis=False)
-    qm = JobQueueManager(use_redis=False)
-    deg = DegradationController()
-    c_t0 = time.perf_counter()
-    conc_res = await asyncio.gather(
-        *[
-            svc.execute_sync(
-                claim=f"Venus is the hottest planet in solar system probe {idx}.",
-                depth=ResearchDepth.FAST,
-                request_id=UUID(int=idx + 1),
-                engine=graph_engine,
-                cache=cache,
-                queue_manager=qm,
-                degradation=deg,
+        if include_h2:
+            nli_only_splits.append(
+                await eval_split(
+                    "HOLD2_12_NLI_ONLY",
+                    _DATA / "adversarial_holdout_v2.json",
+                    nli_engine,
+                    stats,
+                    is_adversarial=True,
+                    include_cases=True,
+                )
             )
-            for idx in range(4)
-        ]
-    )
-    conc_elapsed_ms = round((time.perf_counter() - c_t0) * 1000, 1)
 
-    # 4. Live E2E Retrieval Canaries (only with --allow-live authorization)
-    live_runs: list[dict[str, Any]] = []
-    if allow_live and settings.tavily_api_key.get_secret_value().strip():
-        live_engine = AdaptiveResearchEngine(evidence_engine=nli_engine)
-        if hybrid_splits:
+        # 2. Real Hybrid Inference Engine (only when --allow-live is explicitly approved)
+        hybrid_splits: list[dict[str, Any]] = []
+        if allow_live:
+            hybrid_router = _InstrumentedRiskRouter(stats)
+            hybrid_adj = _InstrumentedAdjudicator(stats)
+            hybrid_engine = EvidenceAssessmentEngine(
+                reranker=reranker,
+                nli_model=nli,
+                embedding_model=emb,
+                risk_router=hybrid_router,
+                adjudicator=hybrid_adj,
+            )
+            hybrid_splits = [
+                await eval_split("SEED50_HYBRID", _DATA / "benchmark_seed_v1.json", hybrid_engine, stats),
+                await eval_split("CAL18_HYBRID", _DATA / "calibration_split_v1.json", hybrid_engine, stats),
+                await eval_split(
+                    "ADV12_HYBRID",
+                    _DATA / "adversarial_baseline_v1.json",
+                    hybrid_engine,
+                    stats,
+                    is_adversarial=True,
+                    include_cases=True,
+                ),
+            ]
+            if include_h2:
+                hybrid_splits.append(
+                    await eval_split(
+                        "HOLD2_12_HYBRID",
+                        _DATA / "adversarial_holdout_v2.json",
+                        hybrid_engine,
+                        stats,
+                        is_adversarial=True,
+                        include_cases=True,
+                    )
+                )
+
+        # 3. 4x Concurrency Telemetry (local engine with real NLI)
+        svc = VerificationApplicationService()
+        graph_engine = AdaptiveResearchEngine(
+            search_provider=MockSearchProvider(),
+            document_fetcher=MockDocumentFetcher(
+                custom_content_by_url={
+                    "https://example.org/article/1": "Official record confirms Venus is the hottest planet in the solar system.",
+                    "https://example.net/article/2": "Planetary telemetry establishes dense CO2 atmosphere makes Venus hottest.",
+                },
+                default_template="Venus has the highest surface temperature among solar system planets.",
+            ),
+            evidence_engine=nli_engine,
+        )
+        cache = CacheManager(use_redis=False)
+        qm = JobQueueManager(use_redis=False)
+        deg = DegradationController()
+        c_t0 = time.perf_counter()
+        conc_res = await asyncio.gather(
+            *[
+                svc.execute_sync(
+                    claim=f"Venus is the hottest planet in solar system probe {idx}.",
+                    depth=ResearchDepth.FAST,
+                    request_id=UUID(int=idx + 1),
+                    engine=graph_engine,
+                    cache=cache,
+                    queue_manager=qm,
+                    degradation=deg,
+                )
+                for idx in range(4)
+            ]
+        )
+        conc_elapsed_ms = round((time.perf_counter() - c_t0) * 1000, 1)
+
+        # 4. Live E2E Retrieval Canaries (only with --allow-live authorization)
+        live_runs: list[dict[str, Any]] = []
+        if allow_live and settings.tavily_api_key.get_secret_value().strip():
             live_engine = AdaptiveResearchEngine(
                 evidence_engine=EvidenceAssessmentEngine(
                     reranker=reranker,
@@ -519,36 +571,39 @@ async def main() -> None:
                     adjudicator=_InstrumentedAdjudicator(stats),
                 )
             )
-        for canary_claim, expected_kind in [
-            ("rahul gandhi killed narendra modi", "SVO_FALSEHOOD"),
-            ("The Panama Canal connects the Atlantic Ocean and the Pacific Ocean.", "SUPPORTED_FACT"),
-            ("Chocolate ice cream is better than vanilla ice cream.", "UNVERIFIABLE_OPINION"),
-        ]:
-            stats.reset()
-            lt0 = time.perf_counter()
-            ldec, lstate = await live_engine.verify(
-                claim_text=canary_claim,
-                depth=ResearchDepth.FAST,
-            )
-            live_runs.append(
-                {
-                    "kind": expected_kind,
-                    "claim": canary_claim,
-                    "verdict": ldec.verdict.value,
-                    "confidence": ldec.confidence,
-                    "abstention_confidence": ldec.abstention_confidence,
-                    "evidence_sufficiency": ldec.evidence_sufficiency,
-                    "stop_reason": ldec.stop_reason,
-                    "latency_ms": round((time.perf_counter() - lt0) * 1000, 1),
-                    "queries_used": lstate.budget_consumed.search_queries_used,
-                    "docs_fetched": lstate.budget_consumed.documents_fetched,
-                    "tavily_calls": stats.tavily_calls,
-                    "gemini_calls": stats.gemini_calls,
-                    "prompt_tokens": stats.prompt_tokens,
-                    "output_tokens": stats.output_tokens,
-                    "estimated_cost_usd": float(lstate.budget_consumed.estimated_cost_usd),
-                }
-            )
+            for canary_claim, expected_kind in [
+                ("rahul gandhi killed narendra modi", "SVO_FALSEHOOD"),
+                ("NASA launched the Europa Clipper spacecraft in October 2024.", "SUPPORTED_PRIMARY_FACT"),
+                ("Chocolate ice cream is better than vanilla ice cream.", "UNVERIFIABLE_OPINION"),
+            ]:
+                stats.reset()
+                lt0 = time.perf_counter()
+                ldec, lstate = await live_engine.verify(
+                    claim_text=canary_claim,
+                    depth=ResearchDepth.FAST,
+                )
+                live_runs.append(
+                    {
+                        "kind": expected_kind,
+                        "claim": canary_claim,
+                        "verdict": ldec.verdict.value,
+                        "confidence": ldec.confidence,
+                        "abstention_confidence": ldec.abstention_confidence,
+                        "evidence_sufficiency": ldec.evidence_sufficiency,
+                        "stop_reason": ldec.stop_reason,
+                        "latency_ms": round((time.perf_counter() - lt0) * 1000, 1),
+                        "queries_used": lstate.budget_consumed.search_queries_used,
+                        "docs_fetched": lstate.budget_consumed.documents_fetched,
+                        "tavily_calls": stats.tavily_calls,
+                        "gemini_calls": stats.gemini_calls,
+                        "prompt_tokens": stats.prompt_tokens,
+                        "output_tokens": stats.output_tokens,
+                        "estimated_cost_usd": float(lstate.budget_consumed.estimated_cost_usd),
+                    }
+                )
+    finally:
+        if restore_ledger is not None:
+            restore_ledger()
 
     rss_end, peak_end = get_rss_mb()
 
@@ -595,8 +650,9 @@ async def main() -> None:
             "tavily_calls": total_tavily_calls,
             "total_estimated_usd": round(total_hybrid_usd, 6),
         },
+        "shared_ledger": ledger.summary() if ledger is not None else None,
     }
-    out_name = "live_validation_telemetry.json" if allow_live else "post_remediation_offline_telemetry.json"
+    out_name = "post_remediation_live_telemetry.json" if allow_live else "post_remediation_offline_telemetry.json"
     out_path = _ROOT.parent / "project_audit" / out_name
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:

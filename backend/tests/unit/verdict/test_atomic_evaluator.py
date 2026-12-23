@@ -174,8 +174,8 @@ def test_symmetric_provenance_cluster_saturation_and_adjudication_gates() -> Non
     assert evaluator.evaluate_atomic_claim(st_unadj).verdict == AtomicClaimVerdict.INSUFFICIENT
 
 
-def test_partial_contradiction_preserves_conflicted_partial_truth_instead_of_full_refutation() -> None:
-    """PARTIALLY_CONTRADICTS without full CONTRADICTS produces CONFLICTED (not full REFUTED)."""
+def test_partial_contradiction_requires_affirmative_support_for_partial_truth() -> None:
+    """PARTIALLY_CONTRADICTS without affirmative support abstains (INSUFFICIENT); with support preserves CONFLICTED."""
     evaluator = AtomicClaimVerdictEvaluator()
     atomic_id = uuid4()
 
@@ -189,6 +189,24 @@ def test_partial_contradiction_preserves_conflicted_partial_truth_instead_of_ful
         source_quality_score=0.95,
         independence_score=1.0,
     )
-    st = EvidenceState(atomic_claim_id=atomic_id, contradicting_evidence=[partial_ev])
-    res = evaluator.evaluate_atomic_claim(st)
-    assert res.verdict == AtomicClaimVerdict.CONFLICTED
+    # Without affirmative supporting evidence -> INSUFFICIENT (never CONFLICTED/PARTIALLY_SUPPORTED)
+    st_no_sup = EvidenceState(atomic_claim_id=atomic_id, contradicting_evidence=[partial_ev])
+    assert evaluator.evaluate_atomic_claim(st_no_sup).verdict == AtomicClaimVerdict.INSUFFICIENT
+
+    # With qualified affirmative supporting evidence -> CONFLICTED (not full REFUTED)
+    affirmative_ev = Evidence(
+        atomic_claim_id=atomic_id,
+        passage_id=uuid4(),
+        passage_origin=PassageOrigin.FULL_TEXT_EXTRACT,
+        relationship=EvidenceRelationship.PARTIALLY_SUPPORTS,
+        entailment_score=0.45,
+        relevance_score=0.55,
+        source_quality_score=0.90,
+        independence_score=1.0,
+    )
+    st_with_sup = EvidenceState(
+        atomic_claim_id=atomic_id,
+        supporting_evidence=[affirmative_ev],
+        contradicting_evidence=[partial_ev],
+    )
+    assert evaluator.evaluate_atomic_claim(st_with_sup).verdict == AtomicClaimVerdict.CONFLICTED
