@@ -1,6 +1,7 @@
 # Tathvyn - Evidence Intelligence & Automated Claim Verification Platform
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-tathvyn--app--261211.web.app-brightgreen.svg)](https://tathvyn-app-261211.web.app)
+[![v1.0 Release Status](https://img.shields.io/badge/v1.0_Release_Status-RELEASE__BLOCKED-red.svg)](backend/reports/v2_final_release_assessment.md)
 [![Google Cloud Run](https://img.shields.io/badge/Google_Cloud_Run-Deployed-4285F4.svg)](https://tathvyn-backend-865120017688.us-central1.run.app/api/v1/health/live)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![Node.js 20+](https://img.shields.io/badge/node-20+-green.svg)](https://nodejs.org/)
@@ -13,6 +14,8 @@
 ---
 
 ## 🚀 Live Production Deployment
+
+> **v1.0 EDD Release Classification: `RELEASE_BLOCKED`** (see [v2_final_release_assessment.md](backend/reports/v2_final_release_assessment.md) and [v2_residual_backlog.md](backend/reports/v2_residual_backlog.md)). Frozen candidate commit `76e0163` (`SELECTIVE_HYBRID`) failed adversarial safety regression (`5` forbidden hits across `HOLD10`/`HOLD2_12`: 4 unsafe factual assertions from confidence-only `>= 0.92` local NLI bypasses + 1 conservative abstention). The reported `96.67%` `v2.0` `blind_test` score is **provisional synthetic fixed-evidence performance against unreviewed (`MACHINE_DRAFT_UNREVIEWED`) labels**, not independently validated or open-web accuracy. No new deployment of `76e0163` is authorized.
 
 Tathvyn is live and deployed in production across Google Cloud:
 

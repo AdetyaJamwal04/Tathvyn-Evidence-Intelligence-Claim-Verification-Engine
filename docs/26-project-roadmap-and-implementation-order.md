@@ -11,7 +11,10 @@ The core engineering rule is:
 
 ## 1.1 Current Implementation Status & Completion Tracker
 
-All 11 architectural phases of Tathvyn have been fully implemented, verified, and benchmarked:
+> **Formal v1.0 EDD Cycle Closure (`2026-12-23`): `RELEASE_BLOCKED`.**  
+> Frozen candidate commit `76e0163` (`SELECTIVE_HYBRID`, `cross-encoder/nli-distilroberta-base` + `gemini-3.5-flash-lite`) is **blocked from release** due to 4 unsafe factual assertions (`HOLD-001`, `HOLD-003`, `HOLD2-003`, `HOLD2-012`) plus 1 conservative abstention (`HOLD-009`) on consumed adversarial regression, and `60/60` unreviewed `v2.0` `blind_test.jsonl` labels (`96.67%` is provisional synthetic fixed-evidence performance only). See [v2_final_release_assessment.md](../backend/reports/v2_final_release_assessment.md), [v2_residual_backlog.md](../backend/reports/v2_residual_backlog.md), and [ADR-002](adr/ADR-002-edd-release-framework.md). v1.1 work has **not** started.
+
+All 11 architectural phases of Tathvyn have been implemented under Option A+:
 
 | Phase | Subsystem | Status | Key Deliverables & Validation |
 | :--- | :--- | :---: | :--- |

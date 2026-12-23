@@ -2,7 +2,7 @@
   "manifest_version": "1.0.0",
   "release_classification": "RELEASE_BLOCKED",
   "release_blockers": [
-    "critical_safety_violation: consumed adversarial regression produced 5 forbidden verdict hits under SELECTIVE_HYBRID (HOLD10=3: HOLD-001, HOLD-003, HOLD-005?; exact forbidden_hits=3; HOLD2_12=2: HOLD2-003, HOLD2-012) because high-confidence (>=0.92) local DeBERTa NLI predictions bypassed Gemini contextual adjudication",
+    "critical_safety_violation: consumed adversarial regression produced 5 forbidden verdict hits under SELECTIVE_HYBRID — 4 unsafe factual assertions (HOLD-001 predicted REFUTED, HOLD-003 predicted SUPPORTED, HOLD2-003 predicted SUPPORTED, HOLD2-012 predicted REFUTED) and 1 conservative abstention forbidden by fixture (HOLD-009 predicted INSUFFICIENT_EVIDENCE); confidence-only >=0.92 local NLI exemption bypassed Gemini contextual adjudication on the unsafe assertions",
     "unverified_blind_test_ground_truth: 60/60 blind_test.jsonl records are MACHINE_DRAFT_UNREVIEWED / NEEDS_REVIEW (secondary VALIDATION_INCOMPLETE condition)"
   ],
   "frozen_candidate_commit": "76e0163",

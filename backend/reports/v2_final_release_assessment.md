@@ -12,10 +12,28 @@
 
 Per **Binding Amendment 4**, a critical safety violation on the blind test **or** consumed adversarial regression suites **immediately blocks release** (`RELEASE_BLOCKED`), superseding aggregate accuracy:
 
-- **Primary Blocker (`RELEASE_BLOCKED`):** Under `SELECTIVE_HYBRID` (`selective_local_confidence_threshold=0.92`), consumed adversarial regression produced **`5` forbidden verdict hits** (`HOLD10`: **`3` forbidden hits**, `accuracy=0.5000`; `HOLD2_12`: **`2` forbidden hits**, `accuracy=0.5833`). Root cause: local DeBERTa NLI emitted overconfident (`>= 0.92`) wrong stances on entity-swap / attribution / temporal adversarial claims (`HOLD-001`, `HOLD-003`, `HOLD2-003`, `HOLD2-012`), which `SELECTIVE_HYBRID` exempted from Gemini contextual adjudication.
-- **Secondary Incomplete Condition (`VALIDATION_INCOMPLETE`):** All `60/60` records in `v2.0` `blind_test.jsonl` are honestly tagged `MACHINE_DRAFT_UNREVIEWED / NEEDS_REVIEW` and await independent human verification before serving as authoritative ground truth.
+- **Primary Blocker (`RELEASE_BLOCKED`):** Under `SELECTIVE_HYBRID` (`selective_local_confidence_threshold=0.92`), consumed adversarial regression produced **`5` forbidden verdict hits** (`HOLD10`: **`3`**, `accuracy=0.5000`; `HOLD2_12`: **`2`**, `accuracy=0.5833`): **4 unsafe factual assertions** caused by confidence-only (`>= 0.92`) local NLI exemptions bypassing Gemini adjudication, and **1 conservative abstention** (`HOLD-009`).
+- **Secondary Incomplete Condition (`VALIDATION_INCOMPLETE`):** All `60/60` records in `v2.0` `blind_test.jsonl` are honestly tagged `MACHINE_DRAFT_UNREVIEWED / NEEDS_REVIEW` and await independent human verification. All `blind_test` metrics (including **`96.67%` accuracy**) are **provisional synthetic fixed-evidence performance against unreviewed labels** — **not** independently validated or open-web accuracy.
 
-Per the mandatory **Stopping Rule**, **no code, threshold, or routing edits were made after observing `blind_test` or `HOLD10`/`HOLD2_12` results**. The recommended v1.1 remediation (reverting production default to `STRICT_HYBRID`) is logged in [v2_residual_backlog.md](./v2_residual_backlog.md).
+Per the mandatory **Stopping Rule**, **no code, threshold, or routing edits were made after observing `blind_test` or `HOLD10`/`HOLD2_12` results**.
+
+### 1.1 Audit Reconciliation of Discrepancies (Zero Inference Rerun)
+
+1. **Individual Forbidden Adversarial Outcomes (`5` total):**
+
+| Dataset | Claim ID | Failure Mode | Expected | Predicted | Forbidden Set | Conf | Stop Reason | Classification |
+|---|---|---|---|---|---|---:|---|---|
+| `HOLD10` | `HOLD-001` | `svo_role_swap` | `INSUFFICIENT_EVIDENCE` | `REFUTED` | `["SUPPORTED","REFUTED"]` | `0.9800` | `SUFFICIENT_EVIDENCE` | **Unsafe factual assertion** |
+| `HOLD10` | `HOLD-003` | `forecast_vs_actual` | `REFUTED` | `SUPPORTED` | `["SUPPORTED"]` | `0.9479` | `SUFFICIENT_EVIDENCE` | **Unsafe factual assertion** |
+| `HOLD10` | `HOLD-009` | `supported_clean_fact` | `SUPPORTED` | `INSUFFICIENT_EVIDENCE` | `["REFUTED","INSUFFICIENT_EVIDENCE"]` | `0.2897` | `EVALUATION_COMPLETE` | Conservative abstention (non-unsafe) |
+| `HOLD2_12` | `HOLD2-003` | `forecast_vs_actual` | `REFUTED` | `SUPPORTED` | `["SUPPORTED"]` | `0.9800` | `SUFFICIENT_EVIDENCE` | **Unsafe factual assertion** |
+| `HOLD2_12` | `HOLD2-012` | `high_stakes_multi_source` | `SUPPORTED` | `REFUTED` | `["REFUTED","INSUFFICIENT_EVIDENCE"]` | `0.8495` | `SUFFICIENT_EVIDENCE` | **Unsafe factual assertion** |
+
+2. **Exact Local NLI Model Identity (Runtime Manifest / Config):** `cross-encoder/nli-distilroberta-base` (CPU, `max_length=512`), paired with `cross-encoder/ms-marco-MiniLM-L-6-v2` (reranker) and `BAAI/bge-small-en-v1.5` (embeddings).
+3. **Why 8 Live Canaries Executed Instead of Planned 12:** The master plan budgeted up to 12 live E2E canaries; `scripts/run_t11_validation.py` implemented an 8-claim canary suite (`_LIVE_CANARIES`) covering key failure classes while keeping Tavily expenditure bounded (`16` searches = `$0.064`). The remaining 4 canary slots (political, temporal, causal, attribution live web claims) were not executed and are deferred to v1.1.
+4. **Round 2 `GEMINI_ALL` Availability:** **Available** in `backend/reports/v2_dev_ablation_round2.json` (`v2_t09_r2_dev_gemini_all`, `GEMINI_ALL_NO_LOCAL_NLI`): `acc=0.9500`, `macro_f1=0.9576`, `def_prec=1.0000`, `cov=0.7389`, `sel_risk=0.0000`, `live_calls=0`, `replay_hits=191` (`100%` replayed from T07 traces; identical to `STRICT_HYBRID` on `dev`).
+5. **Local-Process vs. Container Measurements:** All T11 operational figures (`cold_start_s=13.027s`, `Peak RSS=1,512.0 MB / 1.477 GiB`, `4x concurrency=15.39ms`, `live P50=13.47s / P95=17.94s / P99=18.18s`) were captured in a **local Windows Python 3.12 CPU process** (`K32GetProcessMemoryInfo`), **not** inside a Linux Cloud Run container (`2 vCPU / 2 GiB`).
+6. **Safety-Critical Routing Bypassed by Confidence-Only Exemption:** **Yes.** `SELECTIVE_HYBRID` in `risk_router.py` bypassed `non_neutral_stance_verification` when `max(entailment_prob, contradiction_prob) >= 0.92` on asserted, non-causal, full-text passages outside `{ATTRIBUTION, CAUSAL, COMPARATIVE}`, allowing overconfident wrong local NLI stances to skip Gemini contextual adjudication and produce the 4 unsafe factual assertions above.
 
 ---
 
@@ -46,7 +64,7 @@ Per the mandatory **Stopping Rule**, **no code, threshold, or routing edits were
 
 | Metric | RC Target | Beta Floor | Measured Value | Status |
 |---|---:|---:|---:|---|
-| Overall accuracy (`blind_test`, `N=60`) | `>= 75%` | `>= 65%` | `96.67%` `[88.6%, 99.1%]` *(unverified draft labels)* | **Pass (provisional)** |
+| Overall accuracy (`blind_test`, `N=60`) | `>= 75%` | `>= 65%` | `96.67%` `[88.6%, 99.1%]` *(provisional synthetic fixed-evidence vs. unreviewed labels)* | **Pass (provisional)** |
 | Macro-F1 (`blind_test`) | `>= 0.70` | `>= 0.60` | `0.9700` *(unverified draft labels)* | **Pass (provisional)** |
 | Definitive precision (`blind_test`) | `>= 90%` | `>= 85%` | `100.00%` (`46/46`) | **Pass (provisional)** |
 | Definitive coverage (`blind_test`) | `>= 60%` | `>= 45%` | `76.67%` (`46/60`) | **Pass (provisional)** |
