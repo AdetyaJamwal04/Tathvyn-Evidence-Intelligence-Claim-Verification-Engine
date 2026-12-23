@@ -36,7 +36,7 @@ _QUANT_CLAIM_RE = re.compile(
     re.I,
 )
 _DESIGNATOR_NUM_RE = re.compile(
-    r"\b(?:point|apollo|mission|article|section|phase|stage|tier|version|model|mark|type|class|level|district|ward|zone|area|sector)\s+\d+\b",
+    r"\b(?:point|apollo|mission|article|section|phase|stage|tier|version|model|mark|type|class|level|district|ward|zone|area|sector|step|part|chapter)\s+(?:\d+|one|two|three|four|five|first|second|third)\b",
     re.I,
 )
 _IDIOMATIC_ONE_RE = re.compile(
@@ -201,8 +201,9 @@ class GeminiEvidenceAdjudicator:
                 raw.svo_role_match,
                 raw.modality_match,
                 raw.negation_aligned,
-                raw.temporal_aligned,
             ]
+            if _has_explicit_temporal_constraint(atomic_claim.text):
+                required_aligned.append(raw.temporal_aligned)
             if _has_quantitative_assertion(atomic_claim.text):
                 required_aligned.append(raw.numerical_aligned)
             if atomic_claim.is_causal:
@@ -211,6 +212,7 @@ class GeminiEvidenceAdjudicator:
             if (
                 blocked_by_attr
                 or raw.numerical_aligned == AlignmentState.MISMATCH
+                or raw.temporal_aligned == AlignmentState.MISMATCH
                 or any(state != AlignmentState.ALIGNED for state in required_aligned)
             ):
                 # Semantic mismatch / unknown alignment NEVER flips automatically to CONTRADICTS

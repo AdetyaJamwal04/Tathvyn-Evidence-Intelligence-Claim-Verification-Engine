@@ -70,6 +70,9 @@ class ExperimentConfig(BaseModel):
     # When True, omit local NLI hint from rendered prompt so cross-config replay hits identically
     # across STRICT_HYBRID, SELECTIVE_HYBRID, and GEMINI_ALL_NO_LOCAL_NLI (Amendment 1).
     neutralize_nli_prompt_hint: bool = True
+    # Evaluation-harness-only: map synthetic `fixture.local` URLs to corpus-annotated authority class
+    # without modifying production authority.py unknown-domain rejection.
+    use_corpus_authority: bool = False
 
 
 class _CorpusSearchProvider(SearchProvider):
@@ -376,6 +379,22 @@ async def run_corpus_experiment(
     for rec in records:
         adjudicator.active_claim_id = rec.claim_id
         adjudicator.passage_expected_by_url = {p.url: p.expected_relationship.value for p in rec.evidence_passages}
+        auth_by_url = {p.url: p.authority_class.value for p in rec.evidence_passages}
+        import tathvyn.evidence.engine as eng_mod
+
+        orig_quality_fn = eng_mod._get_source_quality_score
+        if config.use_corpus_authority:
+            def _fixture_quality(doc: Any, claim_text: str, _orig: Any = orig_quality_fn, _map: dict[str, str] = auth_by_url) -> float:
+                if doc is not None and "fixture.local" in str(doc.url):
+                    ac = _map.get(str(doc.url), "UNKNOWN")
+                    if ac == "PRIMARY":
+                        return 0.90
+                    if ac == "SECONDARY":
+                        return 0.72
+                    return 0.25
+                return float(_orig(doc, claim_text))
+
+            eng_mod._get_source_quality_score = _fixture_quality  # type: ignore[assignment]
         search_items = [
             SearchResultItem(
                 url=p.url,
@@ -403,7 +422,10 @@ async def run_corpus_experiment(
         )
 
         t0 = time.perf_counter()
-        decision, state = await engine.verify(claim_text=rec.claim_text, depth=config.depth)
+        try:
+            decision, state = await engine.verify(claim_text=rec.claim_text, depth=config.depth)
+        finally:
+            eng_mod._get_source_quality_score = orig_quality_fn
         lat_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         latencies.append(lat_ms)
 

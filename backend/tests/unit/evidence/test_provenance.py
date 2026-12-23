@@ -66,6 +66,63 @@ def test_domain_clustering_and_independence_discounting() -> None:
     assert updated_ev[1].independence_score == 0.25  # Discounted for duplicate domain
 
 
+def test_cluster_representative_prefers_substance_and_quality_over_alphabetical_neutral() -> None:
+    """A NEUTRAL distractor earlier alphabetically on the same domain cannot take rank 0 from substantive evidence."""
+    clusterer = ProvenanceClusterer()
+    doc_neutral = Document(
+        source_id=uuid4(),
+        url="https://example.org/aaa-distractor",
+        canonical_url="https://example.org/aaa-distractor",
+        content_hash="h_n",
+    )
+    doc_primary = Document(
+        source_id=uuid4(),
+        url="https://example.org/zzz-registry",
+        canonical_url="https://example.org/zzz-registry",
+        content_hash="h_p",
+    )
+    p_n = Passage(
+        document_id=doc_neutral.document_id,
+        sequence_order=0,
+        text="Unrelated archive briefing.",
+        char_start=0,
+        char_end=27,
+        token_count=3,
+        content_hash="pn",
+    )
+    p_p = Passage(
+        document_id=doc_primary.document_id,
+        sequence_order=0,
+        text="Official registry filing confirming the asserted event.",
+        char_start=0,
+        char_end=55,
+        token_count=7,
+        content_hash="pp",
+    )
+    ev_n = Evidence(
+        atomic_claim_id=uuid4(),
+        passage_id=p_n.passage_id,
+        relationship=EvidenceRelationship.NEUTRAL,
+        source_quality_score=0.72,
+        relevance_score=0.10,
+    )
+    ev_p = Evidence(
+        atomic_claim_id=uuid4(),
+        passage_id=p_p.passage_id,
+        relationship=EvidenceRelationship.SUPPORTS,
+        source_quality_score=0.90,
+        relevance_score=0.95,
+    )
+    clusters, updated = clusterer.cluster_evidence(
+        [ev_n, ev_p],
+        {p_n.passage_id: p_n, p_p.passage_id: p_p},
+        {doc_neutral.document_id: doc_neutral, doc_primary.document_id: doc_primary},
+    )
+    assert len(clusters) == 1
+    assert updated[0].independence_score == 0.25  # NEUTRAL distractor discounted
+    assert updated[1].independence_score == 1.0   # Substantive primary holds representative slot
+
+
 def test_provenance_clustering_is_permutation_invariant_and_merges_syndication() -> None:
     """Reordering evidence produces identical per-doc weights and merges syndicated copies into one origin."""
     clusterer = ProvenanceClusterer()

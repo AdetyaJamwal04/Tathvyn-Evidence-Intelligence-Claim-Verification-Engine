@@ -12,7 +12,7 @@ from typing import NamedTuple
 from urllib.parse import urlparse
 from uuid import UUID, uuid4
 
-from tathvyn.common.enums import AuthorityClass, ProvenanceDetectionMethod
+from tathvyn.common.enums import AuthorityClass, EvidenceRelationship, ProvenanceDetectionMethod
 from tathvyn.common.models.evidence import Evidence
 from tathvyn.common.models.provenance import ProvenanceGroup
 from tathvyn.common.models.source import Document, Passage
@@ -285,8 +285,23 @@ class ProvenanceClusterer:
         clusters: list[ProvenanceGroup] = []
         updated_by_idx: dict[int, Evidence] = {}
 
+        def _member_priority(idx: int) -> tuple[int, float, float, tuple[str, str, str]]:
+            ev = evidence_items[idx]
+            is_substance = (
+                0
+                if ev.relationship
+                in (
+                    EvidenceRelationship.SUPPORTS,
+                    EvidenceRelationship.PARTIALLY_SUPPORTS,
+                    EvidenceRelationship.CONTRADICTS,
+                    EvidenceRelationship.PARTIALLY_CONTRADICTS,
+                )
+                else 1
+            )
+            return (is_substance, -ev.source_quality_score, -ev.relevance_score, sort_keys[idx])
+
         for root in sorted_roots:
-            member_indices = sorted(groups_by_root[root], key=lambda idx: sort_keys[idx])
+            member_indices = sorted(groups_by_root[root], key=_member_priority)
             head_idx = member_indices[0]
             head_doc = docs[head_idx]
             has_overlap = any(idx in merged_via_overlap for idx in member_indices)

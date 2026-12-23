@@ -331,3 +331,41 @@ async def test_years_designators_and_idioms_do_not_require_numerical_alignment_o
         atom3, [(p3, d3, s3, "")]
     )
     assert res3.judgments_by_passage_id[p3.passage_id].relationship == EvidenceRelationship.NEUTRAL
+
+
+@pytest.mark.asyncio
+async def test_support_path_symmetric_temporal_unknown_and_word_designators() -> None:
+    """Word designators ('phase one') and undated claims allow UNKNOWN alignment, while MISMATCH blocks."""
+    p1, d1, s1 = _sample_passage("Municipal certificates confirm phase one construction finished in Rotterdam.")
+    atom1 = AtomicClaim(claim_id=uuid4(), text="Helios completed phase one construction in Rotterdam.")
+    ok = BatchAdjudicationResponse(
+        judgments=[
+            PassageAdjudication(
+                passage_id=str(p1.passage_id),
+                relationship=EvidenceRelationship.SUPPORTS,
+                cited_quote="phase one construction finished in Rotterdam",
+                svo_role_match=AlignmentState.ALIGNED,
+                attribution_only=False,
+                modality_match=AlignmentState.ALIGNED,
+                negation_aligned=AlignmentState.ALIGNED,
+                temporal_aligned=AlignmentState.UNKNOWN,
+                numerical_aligned=AlignmentState.UNKNOWN,
+                causal_supported=AlignmentState.UNKNOWN,
+                rationale="Direct completion confirmation.",
+            )
+        ]
+    )
+    res_ok = await GeminiEvidenceAdjudicator(llm_client=_StubLLMClient(ok)).adjudicate_batch(
+        atom1, [(p1, d1, s1, "")]
+    )
+    assert res_ok.judgments_by_passage_id[p1.passage_id].relationship == EvidenceRelationship.SUPPORTS
+
+    bad = BatchAdjudicationResponse(
+        judgments=[
+            ok.judgments[0].model_copy(update={"temporal_aligned": AlignmentState.MISMATCH})
+        ]
+    )
+    res_bad = await GeminiEvidenceAdjudicator(llm_client=_StubLLMClient(bad)).adjudicate_batch(
+        atom1, [(p1, d1, s1, "")]
+    )
+    assert res_bad.judgments_by_passage_id[p1.passage_id].relationship == EvidenceRelationship.NEUTRAL

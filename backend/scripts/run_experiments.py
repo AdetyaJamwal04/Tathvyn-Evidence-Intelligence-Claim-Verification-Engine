@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from tathvyn.common.config import get_settings
-from tathvyn.evaluation.budget_ledger import SharedEvaluationBudgetLedger, install_ledger_spies
+from tathvyn.evaluation.budget_ledger import SharedEvaluationBudgetLedger
 from tathvyn.evaluation.corpus import load_jsonl_records, verify_manifest_checksums
 from tathvyn.evaluation.experiments import (
     ExperimentConfig,
@@ -39,6 +39,7 @@ async def _main() -> int:
     parser.add_argument("--ledger-path", default="../project_audit/v2_edd_budget_ledger.json")
     parser.add_argument("--max-usd", type=float, default=2.00)
     parser.add_argument("--selective-threshold", type=float, default=0.92)
+    parser.add_argument("--use-corpus-authority", action="store_true")
     parser.add_argument("--out-json", required=True)
     parser.add_argument("--out-md", required=True)
     args = parser.parse_args()
@@ -60,7 +61,7 @@ async def _main() -> int:
             ledger_path=(root / args.ledger_path).resolve(),
             run_label=f"{args.run_prefix}_{args.split}",
         )
-        install_ledger_spies(ledger)
+        ledger.install_provider_guards()
 
     emb = BGEEmbeddingModel()
     rer = BGERerankerModel()
@@ -101,6 +102,7 @@ async def _main() -> int:
             source_run_ids=src_runs,
             model_id=settings.llm_model_name,
             selective_local_confidence_threshold=args.selective_threshold,
+            use_corpus_authority=args.use_corpus_authority,
         )
         res = await run_corpus_experiment(
             records,
