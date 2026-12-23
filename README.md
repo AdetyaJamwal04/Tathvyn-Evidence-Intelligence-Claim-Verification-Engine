@@ -299,16 +299,15 @@ The test suites validate:
 
 ## 📚 Complete Engineering Documentation
 
-Comprehensive architectural specifications, threat models, and engineering decision records are located in [docs/](docs/):
+Authoritative architectural specifications, release assessments, and decision records are located in [docs/](docs/):
 
-- **[docs/GCP_DEPLOYMENT_GUIDE.md](docs/GCP_DEPLOYMENT_GUIDE.md)**: Complete GCP Cloud Run & Firebase production runbook.
-- **[docs/01-product-vision.md](docs/01-product-vision.md)**: Product philosophy and epistemic principles.
-- **[docs/05-verification-methodology.md](docs/05-verification-methodology.md)**: End-to-end verification lifecycle.
-- **[docs/06-retrieval-strategy.md](docs/06-retrieval-strategy.md)**: Multi-provider search and ranking fusion.
-- **[docs/10-model-architecture.md](docs/10-model-architecture.md)**: Cross-encoder and NLI pipelines.
-- **[docs/17-verdict-engine-and-calibration.md](docs/17-verdict-engine-and-calibration.md)**: Brier calibration and epistemic aggregation.
-- **[docs/20-security-safety-and-adversarial-resilience.md](docs/20-security-safety-and-adversarial-resilience.md)**: SSRF prevention, prompt injection mitigation, and isolation.
-- **[docs/24-api-and-product-contracts.md](docs/24-api-and-product-contracts.md)**: RFC-7807 error handling and API contracts.
+- **[docs/architecture.md](docs/architecture.md)**: Frozen Option A+ architecture, model stack, and 3-pool budget profiles.
+- **[docs/verification-methodology.md](docs/verification-methodology.md)**: Claim decomposition, retrieval, safety clamps, provenance, and calibration.
+- **[docs/evaluation-and-release.md](docs/evaluation-and-release.md)**: v2.0 300-claim corpus, exact-request JSONL replay, and `RELEASE_BLOCKED` closure.
+- **[docs/api-and-security.md](docs/api-and-security.md)**: REST/SSE API contracts, idempotency, SSRF pinning, and prompt isolation.
+- **[docs/deployment-and-operations.md](docs/deployment-and-operations.md)**: Authoritative `backend/Dockerfile`, Cloud Run production IAM finding, and staging prep (`concurrency=4`).
+- **[docs/GCP_DEPLOYMENT_GUIDE.md](docs/GCP_DEPLOYMENT_GUIDE.md)**: Step-by-step GCP Cloud Run & Firebase Hosting runbook.
+- **[docs/adr/](docs/adr/)**: Architecture Decision Records (`ADR-001`, `ADR-002`).
 
 ---
 
