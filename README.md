@@ -2,6 +2,8 @@
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-tathvyn--app--261211.web.app-brightgreen.svg)](https://tathvyn-app-261211.web.app)
 [![v1.0 Release Status](https://img.shields.io/badge/v1.0_Release_Status-RELEASE__BLOCKED-red.svg)](backend/reports/v2_final_release_assessment.md)
+[![CI Pipeline](https://img.shields.io/badge/CI-4%2F4_PASSED-brightgreen.svg)](https://github.com/AdetyaJamwal04/Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/actions/runs/51357273724)
+[![Draft PR #1](https://img.shields.io/badge/PR-%231_Draft-blue.svg)](https://github.com/AdetyaJamwal04/Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/pull/1)
 [![Google Cloud Run](https://img.shields.io/badge/Google_Cloud_Run-Deployed-4285F4.svg)](https://tathvyn-backend-865120017688.us-central1.run.app/api/v1/health/live)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![Node.js 20+](https://img.shields.io/badge/node-20+-green.svg)](https://nodejs.org/)
@@ -197,19 +199,21 @@ firebase deploy --only hosting
 
 ---
 
-## 📊 Option A+ Verification Performance & Benchmark Summary
+## 📊 v1.0 EDD Evaluation, CI & Container Verification Summary
 
-See **[`backend/reports/option_a_plus_final_report.md`](backend/reports/option_a_plus_final_report.md)** for full paired baseline vs. Option A+ results, measured RSS/cold-start telemetry, and the `F01–F37` traceability register (historical [`benchmark_report_v1.md`](backend/reports/benchmark_report_v1.md) & [`baseline_adversarial_v1.md`](backend/reports/baseline_adversarial_v1.md) preserved unchanged).
+See **[`backend/reports/v2_final_release_assessment.md`](backend/reports/v2_final_release_assessment.md)**, **[`backend/reports/release_candidate_manifest.json`](backend/reports/release_candidate_manifest.json)**, and **[`backend/reports/v2_residual_backlog.md`](backend/reports/v2_residual_backlog.md)** for the complete v1.0 EDD closure (earlier Option A+ baseline & historical records preserved unchanged in [`option_a_plus_final_report.md`](backend/reports/option_a_plus_final_report.md), [`benchmark_report_v1.md`](backend/reports/benchmark_report_v1.md), and [`baseline_adversarial_v1.md`](backend/reports/baseline_adversarial_v1.md)).
 
-| Track / Dataset | Measured Outcome | Epistemic Safety / Notes |
+| Track / Check | Measured Outcome | Notes / Limitations |
 | :--- | :--- | :--- |
-| **Offline Unit + Security + Parity (`tests/unit/`)** | **`262` passed (`0` failed)** | Includes `409` idempotency mismatch, `asyncio.shield`, cluster saturation, SSRF, prompt isolation |
-| **Track B Canonical Replay (`test_replay_eval.py`)** | **`12/12` adversarial traps passed (`0/12` forbidden)** | Validates adjudicated integration wiring (`REPLAY_STUB` — not live Gemini inference) |
-| **Track C Adversarial Fail-Closed (`ADV12`)** | **`0/12` forbidden hits (`0.0%` selective risk)** | Eliminates all `8/12` pre-remediation baseline disasters |
-| **Track D Frozen Holdout (`HOLD10`)** | **`9/10` pass, `HOLD-009` `BLOCKED`** | `HOLD-009` skipped transparently due to invalid runtime `GEMINI_API_KEY` (`400 API_KEY_INVALID`) |
-| **Track E Live Canary (`rahul gandhi killed narendra modi`)** | **Tavily live (`$0.009966`) -> `INSUFFICIENT_EVIDENCE`** | Fails closed safely (`ADJUDICATION_UNAVAILABLE`); never emits pre-remediation false `LIKELY TRUE` |
+| **GitHub Actions CI ([run `51357273724`](https://github.com/AdetyaJamwal04/Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/actions/runs/51357273724))** | **`4/4` jobs passed** | Backend Lint (`54s`), Backend Tests (`52s`), Frontend (`12s`), Container Build (`4m39s`) at `66766b5` |
+| **Draft Pull Request** | **[PR #1 (Draft)](https://github.com/AdetyaJamwal04/Tathvyn-Evidence-Intelligence-Claim-Verification-Engine/pull/1)** | Open against `main`; preserves `RELEASE_BLOCKED` — do not merge or deploy |
+| **Linux Container (`backend/Dockerfile`, `a8eb72f`)** | **`live` `5.562s` / `ready` `11.714s`** | `2 vCPU / 2 GiB`, `HF_HUB_OFFLINE=1`, peak cgroup RAM `587.3 MB` (`0.574 GiB`); all 3 models load offline in `0.71s` (`427.6 MB` peak) |
+| **Local Offline Suite (`tests/unit/` + `test_replay_eval.py`)** | **`299` passed (`0` failed)** | `ruff check` passed; `mypy src/` 0 errors across 97 files; frontend `5/5` passed + build clean |
+| **v2.0 One-Shot `blind_test` (`N=60`, `SELECTIVE_HYBRID`)** | **`96.67%` acc / `0.9700` Macro-F1** | **Provisional synthetic fixed-evidence performance against unreviewed (`MACHINE_DRAFT_UNREVIEWED`) labels**, not independently validated or open-web accuracy (`ECE=0.1695`) |
+| **Consumed Adversarial Regression (`HOLD10` + `HOLD2_12`)** | **`5` forbidden hits (`RELEASE_BLOCKED`)** | 4 unsafe factual assertions (`HOLD-001`, `HOLD-003`, `HOLD2-003`, `HOLD2-012`) from confidence-only `>= 0.92` local NLI bypass + 1 conservative abstention (`HOLD-009`) |
+| **Live E2E Web Canaries (`8/8` completed)** | **`0` starvation failures** | `NASA_EUROPA_CLIPPER` (`16,421` passage / `3,144` LLM tokens), `SVO_FALSEHOOD` (`INSUFFICIENT_EVIDENCE`), `P50=13.47s`, `P95=17.94s` (local Windows CPU) |
 
-*Note:* Async jobs and idempotency keys operate in `ephemeral_memory` / `in_process` scope unless an external Redis instance is configured (`GET /api/v1/health` exposes `persistence_mode`). Durable PostgreSQL + pgvector persistence remains deferred to v2 per [ADR-001](docs/adr/ADR-001-option-a-plus-epistemic-architecture.md).
+*Historical note:* Earlier pre-remediation Option A+ runs hit a runtime `400 API_KEY_INVALID` blocker on `HOLD-009` prior to Secret Manager credential wiring; that credential issue was resolved before the v1.0 EDD cycle (`$0.437713 / $2.0000 USD` cumulative metered estimate, `actual_billed_usd = null`). Async jobs and idempotency keys operate in `ephemeral_memory` / `in_process` scope unless external Redis is configured. Durable PostgreSQL + pgvector persistence remains deferred per [ADR-001](docs/adr/ADR-001-option-a-plus-epistemic-architecture.md).
 
 ---
 
