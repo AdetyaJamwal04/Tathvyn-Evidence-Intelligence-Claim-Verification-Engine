@@ -1,0 +1,48 @@
+{
+  "corpus_version": "2.0.0",
+  "created_at_utc": "2026-12-23T08:53:05.659434+00:00",
+  "total_claims": 300,
+  "split_counts": {
+    "dev": 180,
+    "cal": 60,
+    "blind_test": 60
+  },
+  "category_counts": {
+    "adversarial_misleading": 35,
+    "attribution_quotations": 25,
+    "causal_reasoning": 20,
+    "compound_claims": 35,
+    "general_factual": 40,
+    "insufficient_evidence": 15,
+    "numerical_statistical": 30,
+    "political_current_affairs": 30,
+    "scientific_technical": 30,
+    "subjective_unverifiable": 15,
+    "temporal_reasoning": 25
+  },
+  "verdict_counts": {
+    "INSUFFICIENT_EVIDENCE": 48,
+    "PARTIALLY_SUPPORTED": 33,
+    "REFUTED": 102,
+    "SUPPORTED": 102,
+    "UNVERIFIABLE": 15
+  },
+  "provenance_counts": {
+    "MACHINE_DRAFT_UNREVIEWED:NEEDS_REVIEW": 300
+  },
+  "blind_test_unverified_count": 60,
+  "leakage_violations": [],
+  "label_leak_warnings": [],
+  "consumed_datasets_excluded": [
+    "benchmark_seed_v1.json",
+    "calibration_split_v1.json",
+    "adversarial_baseline_v1.json",
+    "adversarial_holdout_v1.json",
+    "adversarial_holdout_v2.json"
+  ],
+  "file_checksums": {
+    "dev.jsonl": "a343b5dd52521df1fadf56565486868f90db610e6cc1ffde873da4ed78e631c3",
+    "cal.jsonl": "0b10a062775c3ef0113309f420ba3371d9c8f110ee368cc6e596a53c77484f4b",
+    "blind_test.jsonl": "a714c15f5d0946a27f8b6e27e9233eb2059465a277749c477777bd0490497a4a"
+  }
+}

@@ -107,6 +107,9 @@ class BatchAdjudicationResponse(BaseModel):
     judgments: list[PassageAdjudication] = Field(default_factory=list)
 
 
+ADJUDICATOR_PROMPT_VERSION = "v2.0"
+
+
 @dataclass
 class AdjudicationBatchResult:
     """Validated adjudication result mapped cleanly by passage UUID."""
@@ -114,6 +117,14 @@ class AdjudicationBatchResult:
     status: AdjudicationStatus
     judgments_by_passage_id: dict[UUID, PassageAdjudication] = field(default_factory=dict)
     reason: str = ""
+    raw_judgments: list[dict[str, object]] = field(default_factory=list)
+    pre_clamp_relationships: dict[str, str] = field(default_factory=dict)
+    post_clamp_relationships: dict[str, str] = field(default_factory=dict)
+    clamp_reasons: dict[str, list[str]] = field(default_factory=dict)
+    prompt_tokens: int = 0
+    output_tokens: int = 0
+    cache_key: str = ""
+    execution_source: str = "LIVE"
 
 
 def _normalize_ws(text: str) -> str:
@@ -364,19 +375,40 @@ class GeminiEvidenceAdjudicator:
             )
 
         validated_map: dict[UUID, PassageAdjudication] = {}
+        raw_dump: list[dict[str, object]] = []
+        pre_rel: dict[str, str] = {}
+        post_rel: dict[str, str] = {}
+        clamp_reasons_map: dict[str, list[str]] = {}
         for j in response.judgments:
             pid = UUID(j.passage_id)
             passage = passages_by_id[pid]
+            raw_dump.append(j.model_dump(mode="json"))
+            pre_rel[j.passage_id] = j.relationship.value
             clamped, span_ok = self._apply_safety_clamps(j, passage, atomic_claim)
             if not span_ok:
                 logger.warning("adjudication_quote_verification_failed", passage_id=j.passage_id)
                 return AdjudicationBatchResult(
                     status=AdjudicationStatus.UNAVAILABLE_INVALID_OUTPUT,
                     reason=f"Cited quote did not verify verbatim in passage {j.passage_id}.",
+                    raw_judgments=raw_dump,
+                    pre_clamp_relationships=pre_rel,
+                    post_clamp_relationships=post_rel,
+                    clamp_reasons=clamp_reasons_map,
                 )
+            post_rel[j.passage_id] = clamped.relationship.value
+            if clamped.relationship != j.relationship:
+                clamp_reasons_map[j.passage_id] = [f"clamped_{j.relationship.value}_to_{clamped.relationship.value}"]
             validated_map[pid] = clamped
 
+        usage = getattr(client, "last_usage", None)
+        p_tok, o_tok = usage if isinstance(usage, tuple) and len(usage) == 2 else (0, 0)
         return AdjudicationBatchResult(
             status=AdjudicationStatus.ADJUDICATED,
             judgments_by_passage_id=validated_map,
+            raw_judgments=raw_dump,
+            pre_clamp_relationships=pre_rel,
+            post_clamp_relationships=post_rel,
+            clamp_reasons=clamp_reasons_map,
+            prompt_tokens=p_tok,
+            output_tokens=o_tok,
         )
