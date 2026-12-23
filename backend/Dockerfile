@@ -38,7 +38,7 @@ RUN useradd -m -u 1000 user
 
 COPY --from=builder /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH" \
-    PYTHONPATH="/app/src:$PYTHONPATH"
+    PYTHONPATH="/app/src"
 
 COPY --chown=user:user . /app
 
